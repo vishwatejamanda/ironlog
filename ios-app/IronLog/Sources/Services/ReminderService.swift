@@ -41,7 +41,7 @@ struct ReminderConfig: Sendable, Equatable {
 }
 
 enum ReminderService {
-    private static let defaults = UserDefaults.standard
+    private static var defaults: UserDefaults { .standard }
 
     static func load(type: ReminderType) -> ReminderConfig {
         let prefix = type.rawValue.lowercased()
