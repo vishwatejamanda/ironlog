@@ -11,12 +11,14 @@ workflows:
           if command -v xcodegen >/dev/null 2>&1; then
             xcodegen generate --spec ios-app/project.yml
           fi
-      - name: Run Unit Tests on iPhone 13 Simulator
+      - name: Run Unit Tests on Available iPhone Simulator
         script: |
+          SIM_ID=$(xcrun simctl list devices available | grep -E "iPhone .*\(" | head -n1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          echo "Using simulator ID: $SIM_ID"
           xcodebuild test \
             -project ios-app/IronLog.xcodeproj \
             -scheme IronLog \
-            -destination 'platform=iOS Simulator,name=iPhone 13' \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
             CODE_SIGNING_ALLOWED=NO
       - name: Build Unsigned Archive for Sideloading / Distribution
         script: |
