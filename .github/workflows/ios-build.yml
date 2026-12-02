@@ -1,0 +1,42 @@
+name: Build Native iOS App (Free macOS Runner)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+
+      - name: Run Unit Tests on iPhone 13 Simulator
+        run: |
+          xcodebuild test \
+            -project ios-app/IronLog.xcodeproj \
+            -scheme IronLog \
+            -destination 'platform=iOS Simulator,name=iPhone 13' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Unsigned IPA
+        run: |
+          xcodebuild archive \
+            -project ios-app/IronLog.xcodeproj \
+            -scheme IronLog \
+            -archivePath build/IronLog.xcarchive \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -R build/IronLog.xcarchive/Products/Applications/IronLog.app build/Payload/
+          cd build && zip -r IronLog-unsigned.ipa Payload
+
+      - name: Upload IronLog-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IronLog-unsigned-ipa
+          path: build/IronLog-unsigned.ipa

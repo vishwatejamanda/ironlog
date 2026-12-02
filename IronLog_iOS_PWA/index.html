@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0A0A0C" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="IronLog" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="./icon.svg" />
+<title>IronLog — iPhone Gym Notebook</title>
+<style>
+  :root {
+    --bg: #0A0A0C;
+    --surface: #131317;
+    --elevated: #1C1C22;
+    --border: #282830;
+    --emerald: #22C55E;
+    --blue: #38BDF8;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --text: #F4F4F6;
+    --muted: #9CA3AF;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .container { max-width: 540px; margin: 0 auto; padding: 14px 16px; }
+  .label-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .emerald { color: var(--emerald); } .blue { color: var(--blue); } .amber { color: var(--amber); } .muted { color: var(--muted); }
+  h1 { font-size: 20px; margin: 2px 0 0; font-weight: 600; }
+  h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .subcard {
+    background: var(--elevated); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-top: 10px;
+  }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wrap { flex-wrap: wrap; }
+  button {
+    border-radius: 10px; padding: 9px 12px; font-weight: 600;
+    font-size: 13px; cursor: pointer; background: var(--elevated); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.primary { background: var(--emerald); color: #052E16; border: none; }
+  button.blue-btn { background: transparent; border: 1px solid rgba(56,189,248,0.6); color: var(--blue); }
+  button.ghost { background: transparent; border: none; color: var(--muted); padding: 6px; }
+  button.guide-btn { background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.4); color: var(--emerald); padding: 5px 9px; font-size: 11px; border-radius: 8px; }
+  input, textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 10px; font-size: 15px; font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--emerald); }
+  .chip {
+    display: inline-block; padding: 6px 11px; border-radius: 999px;
+    background: var(--elevated); border: 1px solid var(--border);
+    font-size: 12px; margin: 4px 4px 0 0; cursor: pointer; color: var(--text);
+  }
+  .chip.active { background: rgba(56,189,248,0.18); border-color: var(--blue); color: var(--blue); }
+  .prev-box {
+    background: rgba(10,10,12,0.75); border-radius: 8px; padding: 8px;
+    margin: 8px 0; font-size: 12px;
+  }
+  .set-grid {
+    display: grid; grid-template-columns: 34px 1fr 1fr 30px; gap: 8px;
+    align-items: center; margin-top: 6px;
+  }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: center; z-index: 50;
+  }
+  .nav button {
+    background: transparent; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 11px; padding: 6px 10px;
+  }
+  .nav button.active { color: var(--emerald); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
+  .cal-cell {
+    aspect-ratio: 1; border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--border); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 13px; cursor: pointer;
+  }
+  .cal-cell.has-log { background: var(--elevated); border-color: rgba(34,197,94,0.45); font-weight: 700; }
+  .cal-cell.selected { border-color: var(--emerald); background: rgba(34,197,94,0.18); color: var(--emerald); }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); margin-top: 2px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  canvas.chart-canvas { width: 100%; height: 145px; display: block; margin-top: 8px; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 100;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .modal-sheet {
+    width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  .muscle-chip {
+    display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    margin: 3px 4px 0 0;
+  }
+  .muscle-primary { background: rgba(34,197,94,0.16); color: var(--emerald); }
+  .muscle-secondary { background: rgba(245,158,11,0.16); color: var(--amber); }
+  .step-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; font-size: 13px; line-height: 1.45; }
+  .step-num {
+    min-width: 22px; height: 22px; border-radius: 50%; background: rgba(34,197,94,0.18);
+    color: var(--emerald); display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="container" id="app"></div>
+<nav class="nav" id="nav"></nav>
+<div id="modalRoot"></div>
+
+<script>
+const STORAGE_KEY = 'ironlog_digital_notebook_v2';
+const TRAINING_NOTES = "Warm up before lifting. Use controlled technique and finish most working sets with 1–2 reps left in reserve. Rest 2–3 minutes on compound lifts and 60–120 seconds on isolation exercises. When you reach the top of the rep range with good form, increase the weight slightly.";
+
+const DEFAULT_5DAY_SPLIT = [
+  { id: 'sp-mon', dayName: 'Monday', workoutTitle: 'Upper', exercises: [
+    { id: 'm1', exerciseName: 'Barbell Bench Press', targetSets: 3, targetReps: '6–8' },
+    { id: 'm2', exerciseName: 'Chest-Supported Row', targetSets: 3, targetReps: '8–10' },
+    { id: 'm3', exerciseName: 'Incline Dumbbell Press', targetSets: 2, targetReps: '8–12' },
+    { id: 'm4', exerciseName: 'Lat Pulldown', targetSets: 3, targetReps: '8–12' },
+    { id: 'm5', exerciseName: 'Dumbbell Lateral Raise', targetSets: 3, targetReps: '12–15' },
+    { id: 'm6', exerciseName: 'EZ-Bar Curl', targetSets: 2, targetReps: '10–12' },
+    { id: 'm7', exerciseName: 'Rope Triceps Pushdown', targetSets: 2, targetReps: '10–12' }
+  ]},
+  { id: 'sp-tue', dayName: 'Tuesday', workoutTitle: 'Lower', exercises: [
+    { id: 't1', exerciseName: 'Barbell Squat', targetSets: 3, targetReps: '6–10' },
+    { id: 't2', exerciseName: 'Romanian Deadlift', targetSets: 3, targetReps: '8–10' },
+    { id: 't3', exerciseName: 'Leg Press', targetSets: 2, targetReps: '10–12' },
+    { id: 't4', exerciseName: 'Seated Leg Curl', targetSets: 3, targetReps: '10–12' },
+    { id: 't5', exerciseName: 'Standing Calf Raise', targetSets: 3, targetReps: '12–15' },
+    { id: 't6', exerciseName: 'Hanging Knee Raise', targetSets: 3, targetReps: '10–15' },
+    { id: 't7', exerciseName: 'Cable Crunch', targetSets: 2, targetReps: '12–15' }
+  ]},
+  { id: 'sp-wed', dayName: 'Wednesday', workoutTitle: 'Recovery', exercises: [
+    { id: 'w1', exerciseName: 'Easy Walk', targetSets: 1, targetReps: '20–30 min' },
+    { id: 'w2', exerciseName: 'Light Mobility & Stretching', targetSets: 1, targetReps: '15–20 min' }
+  ]},
+  { id: 'sp-thu', dayName: 'Thursday', workoutTitle: 'Push', exercises: [
+    { id: 'th1', exerciseName: 'Incline Smith Machine Press', targetSets: 3, targetReps: '8–12' },
+    { id: 'th2', exerciseName: 'Machine Chest Press', targetSets: 2, targetReps: '10–12' },
+    { id: 'th3', exerciseName: 'Seated Shoulder Press', targetSets: 2, targetReps: '8–12' },
+    { id: 'th4', exerciseName: 'Cable Lateral Raise', targetSets: 3, targetReps: '12–15' },
+    { id: 'th5', exerciseName: 'Pec Deck Fly', targetSets: 2, targetReps: '12–15' },
+    { id: 'th6', exerciseName: 'Overhead Cable Triceps Extension', targetSets: 2, targetReps: '10–15' },
+    { id: 'th7', exerciseName: 'Rope Triceps Pushdown', targetSets: 2, targetReps: '10–15' }
+  ]},
+  { id: 'sp-fri', dayName: 'Friday', workoutTitle: 'Pull', exercises: [
+    { id: 'f1', exerciseName: 'Pull-Up / Assisted Pull-Up', targetSets: 3, targetReps: '6–10' },
+    { id: 'f2', exerciseName: 'Seated Cable Row', targetSets: 3, targetReps: '8–12' },
+    { id: 'f3', exerciseName: 'Single-Arm Lat Pulldown', targetSets: 2, targetReps: '10–12' },
+    { id: 'f4', exerciseName: 'Reverse Pec Deck', targetSets: 3, targetReps: '12–15' },
+    { id: 'f5', exerciseName: 'EZ-Bar Preacher Curl', targetSets: 3, targetReps: '10–12' },
+    { id: 'f6', exerciseName: 'Incline Dumbbell Curl', targetSets: 2, targetReps: '10–12' },
+    { id: 'f7', exerciseName: 'Hammer Curl', targetSets: 2, targetReps: '10–12' }
+  ]},
+  { id: 'sp-sat', dayName: 'Saturday', workoutTitle: 'Legs + Abs', exercises: [
+    { id: 'sa1', exerciseName: 'Hack Squat', targetSets: 3, targetReps: '8–12' },
+    { id: 'sa2', exerciseName: 'Bulgarian Split Squat', targetSets: 2, targetReps: '10 each leg' },
+    { id: 'sa3', exerciseName: 'Seated Leg Curl', targetSets: 3, targetReps: '10–12' },
+    { id: 'sa4', exerciseName: 'Leg Extension', targetSets: 2, targetReps: '12–15' },
+    { id: 'sa5', exerciseName: 'Standing Calf Raise', targetSets: 3, targetReps: '12–15' },
+    { id: 'sa6', exerciseName: 'Plank', targetSets: 3, targetReps: '40–60 sec' },
+    { id: 'sa7', exerciseName: 'Cable Crunch', targetSets: 2, targetReps: '12–15' }
+  ]},
+  { id: 'sp-sun', dayName: 'Sunday', workoutTitle: 'Rest', exercises: [
+    { id: 'su1', exerciseName: 'Complete Rest', targetSets: 1, targetReps: 'Full Day' }
+  ]}
+];
+
+const todayIso = () => new Date().toLocaleDateString('en-CA');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now());
+const fmt = (n) => (Number(n) % 1 === 0 ? String(Number(n)) : Number(n).toFixed(1));
+const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ironlog_digital_notebook_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.cardio) parsed.cardio = [];
+      if (!parsed.splits || !parsed.splits.length) parsed.splits = JSON.parse(JSON.stringify(DEFAULT_5DAY_SPLIT));
+      return parsed;
+    }
+  } catch (e) {}
+  return { sessions: [], splits: JSON.parse(JSON.stringify(DEFAULT_5DAY_SPLIT)), cardio: [] };
+}
+
+let state = loadState();
+let currentTab = 'today';
+let selectedDate = todayIso();
+let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let historyPickedDate = todayIso();
+let chartExercise = '';
+let animRafId = null;
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+// ================= EXERCISE GUIDE CATALOG =================
+function findGuide(name) {
+  const k = (name || '').toLowerCase();
+  if (k.includes('bench press')) return {
+    pattern: 'BENCH_PRESS', primary: ['Chest (Pecs)'], secondary: ['Front Shoulders', 'Triceps'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Lie flat on the bench with eyes under the bar and feet planted firmly.',
+      'Pinch shoulder blades together into the bench with a slight natural arch.',
+      'Lower the bar with control (2–3s) to mid-chest, elbows tucked ~45°.',
+      'Press up powerfully until arms lock out without losing shoulder tightness.'
+    ], tip: 'Inhale on the descent, brace your core, and exhale as you press up.'
+  };
+  if (k.includes('incline') && (k.includes('press') || k.includes('smith'))) return {
+    pattern: 'INCLINE_PRESS', primary: ['Upper Chest'], secondary: ['Front Shoulders', 'Triceps'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Set bench to 30°–45° incline with feet planted flat on the floor.',
+      'Lower dumbbells or bar slowly toward your upper chest / collarbone.',
+      'Keep elbows angled ~45° from torso, then press smoothly to full extension.'
+    ], tip: 'Control the 2-second descent; do not bounce at the bottom.'
+  };
+  if (k.includes('machine chest press')) return {
+    pattern: 'BENCH_PRESS', primary: ['Chest (Pecs)'], secondary: ['Front Shoulders', 'Triceps'], rest: '2 min rest (Compound)',
+    steps: [
+      'Adjust seat so handles align with mid-chest; keep shoulder blades back.',
+      'Push forward smoothly until arms are nearly extended, squeeze chest, and return slowly.'
+    ], tip: 'Keep shoulders pressed down away from your ears.'
+  };
+  if (k.includes('pec deck') || (k.includes('fly') && !k.includes('reverse'))) return {
+    pattern: 'CHEST_FLY', primary: ['Chest (Pecs)'], secondary: ['Front Shoulders'], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Set seat so arms are parallel to floor with a slight bend in elbows.',
+      'Bring handles together in a wide hugging arc, squeeze 1s, and open slowly.'
+    ], tip: 'Think about bringing your elbows together rather than your hands.'
+  };
+  if (k.includes('row')) return {
+    pattern: 'ROW', primary: ['Mid & Upper Back', 'Lats'], secondary: ['Rear Shoulders', 'Biceps'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Keep chest tall (or pressed into pad) and spine neutral.',
+      'Pull handles back by driving elbows toward your hips and squeezing shoulder blades.',
+      'Extend arms slowly forward for a full back stretch.'
+    ], tip: 'Lead with your elbows and avoid jerking with your lower back.'
+  };
+  if (k.includes('pull-up') || k.includes('pullup')) return {
+    pattern: 'PULL_UP', primary: ['Lats'], secondary: ['Mid & Upper Back', 'Biceps', 'Forearms'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Grip bar slightly wider than shoulders and engage shoulders down from a dead hang.',
+      'Pull chest toward bar by driving elbows down toward your ribs.',
+      'Lower slowly (2–3s) back to full extension.'
+    ], tip: 'Use assisted pull-up machine if needed to hit 6–10 clean reps.'
+  };
+  if (k.includes('lat pulldown')) return {
+    pattern: 'PULL_DOWN', primary: ['Lats'], secondary: ['Mid & Upper Back', 'Biceps'], rest: '90–120 sec rest',
+    steps: [
+      'Lock knees under pad, lean back ~10–15°, and lift chest.',
+      'Pull bar/handle down to upper chest by driving elbows down.',
+      'Control the return overhead to a full lat stretch.'
+    ], tip: 'Avoid swinging your torso backward to yank the weight.'
+  };
+  if (k.includes('shoulder press')) return {
+    pattern: 'SHOULDER_PRESS', primary: ['Front Shoulders', 'Side Shoulders'], secondary: ['Triceps'], rest: '2 min rest (Compound)',
+    steps: [
+      'Sit upright against pad with dumbbells/handles at shoulder height.',
+      'Press overhead without arching your lower back, then lower with control.'
+    ], tip: 'Keep elbows slightly in front of your torso and core braced.'
+  };
+  if (k.includes('lateral raise')) return {
+    pattern: 'LATERAL_RAISE', primary: ['Side Shoulders'], secondary: ['Mid & Upper Back'], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Stand tall holding dumbbells or low cable with a slight elbow bend.',
+      'Raise arms out to the sides to shoulder height, leading with elbows.',
+      'Lower slowly over 2 seconds.'
+    ], tip: 'Avoid shrugging traps or swinging your hips.'
+  };
+  if (k.includes('reverse pec deck') || k.includes('rear delt')) return {
+    pattern: 'REVERSE_FLY', primary: ['Rear Shoulders'], secondary: ['Mid & Upper Back'], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Sit facing the machine with chest against pad and arms at shoulder height.',
+      'Sweep arms back in a wide arc using rear shoulders, pause, and return slowly.'
+    ], tip: 'Use controlled weight and sweep outward rather than pinching traps.'
+  };
+  if (k.includes('curl')) return {
+    pattern: 'BICEP_CURL', primary: ['Biceps'], secondary: ['Forearms'], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Keep upper arms pinned in place at your sides (or on preacher/incline bench).',
+      'Curl weight up smoothly without swinging shoulders, squeeze 1s at top.',
+      'Lower slowly (2–3s) to full extension.'
+    ], tip: k.includes('hammer') ? 'Neutral grip also hits brachialis & forearms.' : 'Keep elbows locked in position.'
+  };
+  if (k.includes('overhead') && k.includes('triceps')) return {
+    pattern: 'TRICEP_OVERHEAD', primary: ['Triceps'], secondary: [], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Face away from cable, holding rope overhead with elbows pointing forward.',
+      'Extend elbows until arms are straight, then lower slowly behind head for a deep stretch.'
+    ], tip: 'Keep upper arms stationary; only forearms move.'
+  };
+  if (k.includes('triceps') || k.includes('pushdown')) return {
+    pattern: 'TRICEP_PUSHDOWN', primary: ['Triceps'], secondary: [], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Pin elbows tightly to your ribs and grip rope at high pulley.',
+      'Push down until arms lock out, spread rope slightly, then return to ~90°.'
+    ], tip: 'Do not let elbows drift forward.'
+  };
+  if (k.includes('squat')) return {
+    pattern: 'SQUAT', primary: ['Quads', 'Glutes'], secondary: ['Hamstrings', 'Lower Back', 'Abs & Core'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Set feet shoulder-width (or split stance for Bulgarian), brace core, chest proud.',
+      'Lower with control until thighs are at least parallel, knees tracking over toes.',
+      'Drive through midfoot/heel back to standing.'
+    ], tip: k.includes('bulgarian') ? 'Complete 10 reps per leg before switching.' : 'Brace deep into your belly before every rep.'
+  };
+  if (k.includes('deadlift') || k.includes('rdl')) return {
+    pattern: 'DEADLIFT_HINGE', primary: ['Hamstrings', 'Glutes'], secondary: ['Lower Back', 'Forearms'], rest: '2–3 min rest (Compound)',
+    steps: [
+      'Hold bar at hips with soft knee bend and flat spine.',
+      'Push hips straight backward, lowering bar close to legs until mid-shin hamstring stretch.',
+      'Drive hips forward to stand tall and squeeze glutes.'
+    ], tip: 'Never round your lower back; hinge only at the hips.'
+  };
+  if (k.includes('leg press')) return {
+    pattern: 'LEG_PRESS', primary: ['Quads', 'Glutes'], secondary: ['Hamstrings'], rest: '2 min rest (Compound)',
+    steps: [
+      'Place feet shoulder-width in middle of sled; keep lower back glued to pad.',
+      'Lower sled deep with control, then press up without snapping knees.'
+    ], tip: 'Stop lowering before your tailbone lifts off the seat.'
+  };
+  if (k.includes('leg curl')) return {
+    pattern: 'LEG_CURL', primary: ['Hamstrings'], secondary: ['Calves'], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Align knees with machine pivot and lock lap pad.',
+      'Curl heels down under seat, pause 1s, and return slowly.'
+    ], tip: 'Control the eccentric (2–3s) for maximum hamstring growth.'
+  };
+  if (k.includes('leg extension')) return {
+    pattern: 'LEG_EXTENSION', primary: ['Quads'], secondary: [], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Align knees with pivot, extend legs smoothly to full quad squeeze.',
+      'Hold 1s at top and lower slowly.'
+    ], tip: 'Pull yourself into the seat using side handles.'
+  };
+  if (k.includes('calf')) return {
+    pattern: 'CALF_RAISE', primary: ['Calves'], secondary: [], rest: '60–90 sec rest (Isolation)',
+    steps: [
+      'Stand on balls of feet, lower heels fully and pause 1–2s for a stretch.',
+      'Drive up high onto toes and squeeze calves at the top.'
+    ], tip: 'Avoid bouncing; pause at the bottom of every rep.'
+  };
+  if (k.includes('knee raise')) return {
+    pattern: 'HANGING_KNEE_RAISE', primary: ['Abs & Core'], secondary: ['Forearms'], rest: '60–90 sec rest',
+    steps: [
+      'Hang from pull-up bar with engaged shoulders.',
+      'Curl knees toward chest by tilting pelvis upward, then lower without swinging.'
+    ], tip: 'Exhale as you curl knees up.'
+  };
+  if (k.includes('crunch')) return {
+    pattern: 'CABLE_CRUNCH', primary: ['Abs & Core'], secondary: [], rest: '60–90 sec rest',
+    steps: [
+      'Kneel at high cable with rope beside temples.',
+      'Lock hips stationary and curl ribs down toward pelvis, squeezing abs hard.'
+    ], tip: 'Don’t sit back onto heels; flex your spine.'
+  };
+  if (k.includes('plank')) return {
+    pattern: 'PLANK', primary: ['Abs & Core'], secondary: ['Front Shoulders', 'Glutes', 'Lower Back'], rest: '60 sec rest',
+    steps: [
+      'Forearms on floor directly under shoulders, body in a straight line.',
+      'Squeeze glutes and brace abs hard for 40–60 seconds while breathing steadily.'
+    ], tip: 'Don’t let hips sag or pike up.'
+  };
+  if (k.includes('walk') || k.includes('run') || k.includes('treadmill') || k.includes('outdoor')) return {
+    pattern: 'WALK_RUN', primary: ['Cardio & Heart', 'Quads', 'Calves'], secondary: ['Hamstrings', 'Glutes', 'Abs & Core'], rest: 'Active Recovery / Cardio',
+    steps: [
+      'Keep upright posture with relaxed shoulders and eyes forward.',
+      'Swing arms naturally at ~90° and land softly on midfoot.',
+      'Maintain steady conversational pace for recovery walks (20–30 min) or target pace for runs.'
+    ], tip: 'Use the Walk/Run logger on Today to track distance, duration, incline, and pace.'
+  };
+  return {
+    pattern: 'STRETCH_MOBILITY', primary: ['Mid & Upper Back', 'Hamstrings'], secondary: ['Chest (Pecs)', 'Glutes', 'Calves'], rest: '15–20 min flow',
+    steps: [
+      'Move slowly through comfortable ranges for hips, shoulders, and thoracic spine.',
+      'Hold gentle stretches 20–30s per side with deep breathing.'
+    ], tip: 'Great on Wednesday Recovery and Sunday Rest.'
+  };
+}
+
+// ================= CORE LOGIC =================
+function getPrevPerformance(exName, beforeDate) {
+  const clean = exName.trim().toLowerCase();
+  if (!clean) return null;
+  const past = state.sessions
+    .filter(s => s.dateIso < beforeDate)
+    .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+  for (const s of past) {
+    const ex = s.exercises.find(e => e.exerciseName.trim().toLowerCase() === clean);
+    if (ex && ex.sets.length) {
+      const vol = ex.sets.reduce((acc, st) => acc + st.weightKg * st.reps, 0);
+      const maxW = Math.max(...ex.sets.map(st => st.weightKg));
+      const reps = ex.sets.reduce((acc, st) => acc + st.reps, 0);
+      return { dateIso: s.dateIso, sets: ex.sets, vol, maxW, reps };
+    }
+  }
+  return null;
+}
+
+function createSession(dateIso, label, splitObj = null) {
+  const sess = {
+    id: uid(), dateIso, workoutLabel: (label || 'Workout').trim(), notes: '', createdAt: Date.now(),
+    exercises: splitObj ? splitObj.exercises.map(se => ({
+      id: uid(), exerciseName: se.exerciseName,
+      sets: Array.from({ length: Math.max(1, se.targetSets) }, (_, i) => ({ id: uid(), setNumber: i + 1, weightKg: 0, reps: 0 }))
+    })) : []
+  };
+  state.sessions.push(sess); save(); render();
+}
+
+function addExerciseToSession(sessionId, name) {
+  if (!name.trim()) return;
+  const s = state.sessions.find(x => x.id === sessionId);
+  if (!s) return;
+  s.exercises.push({ id: uid(), exerciseName: name.trim(), sets: [{ id: uid(), setNumber: 1, weightKg: 0, reps: 0 }] });
+  save(); render();
+}
+
+function addSet(sessionId, exId) {
+  const s = state.sessions.find(x => x.id === sessionId);
+  const ex = s?.exercises.find(e => e.id === exId);
+  if (!ex) return;
+  const last = ex.sets[ex.sets.length - 1];
+  ex.sets.push({ id: uid(), setNumber: ex.sets.length + 1, weightKg: last ? last.weightKg : 0, reps: last ? last.reps : 0 });
+  save(); render();
+}
+
+function updateSet(sessionId, exId, setId, field, val) {
+  const s = state.sessions.find(x => x.id === sessionId);
+  const ex = s?.exercises.find(e => e.id === exId);
+  const st = ex?.sets.find(x => x.id === setId);
+  if (!st) return;
+  st[field] = Number(val) || 0;
+  save();
+}
+
+function deleteSet(sessionId, exId, setId) {
+  const s = state.sessions.find(x => x.id === sessionId);
+  const ex = s?.exercises.find(e => e.id === exId);
+  if (!ex) return;
+  ex.sets = ex.sets.filter(x => x.id !== setId).map((x, i) => ({ ...x, setNumber: i + 1 }));
+  save(); render();
+}
+
+function deleteExercise(sessionId, exId) {
+  const s = state.sessions.find(x => x.id === sessionId);
+  if (!s) return;
+  s.exercises = s.exercises.filter(e => e.id !== exId);
+  save(); render();
+}
+
+function deleteSession(sessionId) {
+  state.sessions = state.sessions.filter(s => s.id !== sessionId);
+  save(); render();
+}
+
+function deleteCardio(id) {
+  state.cardio = state.cardio.filter(c => c.id !== id);
+  save(); render();
+}
+
+// ================= MODALS (GUIDE + WALK/RUN) =================
+function closeModal() {
+  if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+  document.getElementById('modalRoot').innerHTML = '';
+}
+
+function openWalkRunModal() {
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="between" style="margin-bottom:10px">
+          <div>
+            <div class="label-mono blue">CARDIO & RECOVERY</div>
+            <h2>Log Walking / Running</h2>
+          </div>
+          <button class="ghost" onclick="closeModal()">✕</button>
+        </div>
+        <div class="row wrap" style="margin-bottom:10px">
+          ${['Walking','Running','Treadmill','Outdoor'].map(t => `<span class="chip" onclick="document.getElementById('cType').value='${t}'">${t}</span>`).join('')}
+        </div>
+        <div style="display:grid;gap:9px">
+          <input id="cType" value="Walking" placeholder="Activity Name" />
+          <div class="row">
+            <input id="cMin" type="number" value="25" placeholder="Minutes" />
+            <input id="cDist" type="number" step="0.1" placeholder="Distance (km)" />
+          </div>
+          <div class="row">
+            <input id="cInc" type="number" step="0.5" placeholder="Incline %" />
+            <input id="cSteps" type="number" placeholder="Steps" />
+          </div>
+          <input id="cCal" type="number" placeholder="Calories (optional)" />
+          <textarea id="cNotes" rows="2" placeholder="Route, speed, or notes..."></textarea>
+          <button class="primary" onclick="saveWalkRun()">Save Walk / Run Log</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function saveWalkRun() {
+  state.cardio.push({
+    id: uid(),
+    dateIso: selectedDate,
+    activityType: (document.getElementById('cType').value || 'Walking').trim(),
+    durationMinutes: Math.max(1, parseInt(document.getElementById('cMin').value, 10) || 25),
+    distanceKm: Math.max(0, parseFloat(document.getElementById('cDist').value) || 0),
+    inclinePercent: Math.max(0, parseFloat(document.getElementById('cInc').value) || 0),
+    steps: Math.max(0, parseInt(document.getElementById('cSteps').value, 10) || 0),
+    calories: Math.max(0, parseInt(document.getElementById('cCal').value, 10) || 0),
+    notes: (document.getElementById('cNotes').value || '').trim(),
+    createdAt: Date.now()
+  });
+  save(); closeModal(); render();
+}
+
+function openGuideModal(exerciseName) {
+  const g = findGuide(exerciseName);
+  document.getElementById('modalRoot').innerHTML = `
+    <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="between">
+          <div>
+            <div class="label-mono emerald">EXERCISE FORM & MUSCLE GUIDE</div>
+            <h2 style="margin-top:2px">${esc(exerciseName)}</h2>
+          </div>
+          <button class="ghost" onclick="closeModal()">✕</button>
+        </div>
+        <div style="margin-top:8px;display:inline-block;background:rgba(56,189,248,0.14);color:var(--blue);padding:5px 10px;border-radius:8px;font-size:12px">${esc(g.rest)}</div>
+
+        <div class="subcard" style="background:var(--bg)">
+          <div class="between"><span class="label-mono muted">MOVEMENT ANIMATION</span><span class="label-mono emerald">LIVE DEMO</span></div>
+          <canvas id="exAnimCanvas" width="460" height="190" style="width:100%;height:185px;display:block;margin-top:6px"></canvas>
+        </div>
+
+        <div class="subcard">
+          <div class="between"><span class="label-mono emerald">MUSCLE AREAS AFFECTED</span><span class="label-mono muted">● Primary  ● Secondary</span></div>
+          <canvas id="muscleMapCanvas" width="460" height="180" style="width:100%;height:175px;display:block;margin-top:6px"></canvas>
+          <div style="margin-top:6px">
+            ${g.primary.map(m => `<span class="muscle-chip muscle-primary">Primary: ${esc(m)}</span>`).join('')}
+            ${g.secondary.map(m => `<span class="muscle-chip muscle-secondary">Secondary: ${esc(m)}</span>`).join('')}
+          </div>
+        </div>
+
+        <div class="subcard">
+          <div class="label-mono emerald">HOW TO DO THIS WORKOUT</div>
+          ${g.steps.map((st, idx) => `<div class="step-row"><div class="step-num">${idx + 1}</div><div>${esc(st)}</div></div>`).join('')}
+        </div>
+
+        <div class="subcard" style="background:rgba(245,158,11,0.10);border-color:rgba(245,158,11,0.35)">
+          <div class="label-mono amber">PRO FORM TIP</div>
+          <div style="font-size:13px;margin-top:4px">${esc(g.tip)}</div>
+        </div>
+      </div>
+    </div>`;
+
+  drawMuscleMap(g.primary, g.secondary);
+  startExerciseAnim(g.pattern);
+}
+
+function startExerciseAnim(pattern) {
+  const canvas = document.getElementById('exAnimCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const start = performance.now();
+
+  function frame(now) {
+    if (!document.getElementById('exAnimCanvas')) return;
+    const w = canvas.width, h = canvas.height, floorY = h * 0.85;
+    const t = (now - start) / (pattern === 'WALK_RUN' ? 900 : 2200);
+    const phase = pattern === 'WALK_RUN' ? (t % 1) : (0.5 - 0.5 * Math.cos(t * Math.PI * 2));
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineCap = 'round';
+    // Floor
+    ctx.strokeStyle = '#282830'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(w * 0.08, floorY); ctx.lineTo(w * 0.92, floorY); ctx.stroke();
+
+    const line = (x1, y1, x2, y2, color, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    };
+    const dot = (x, y, r, color, strokeOnly = false) => {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (strokeOnly) { ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.stroke(); }
+      else { ctx.fillStyle = color; ctx.fill(); }
+    };
+
+    const body = '#F4F4F6', act = '#22C55E', eq = '#38BDF8', cx = w * 0.5;
+
+    if (pattern === 'BENCH_PRESS' || pattern === 'INCLINE_PRESS') {
+      const inc = pattern === 'INCLINE_PRESS';
+      const by = h * 0.66;
+      if (inc) {
+        line(cx - 85, by, cx + 35, by - 45, 'rgba(56,189,248,0.5)', 9);
+        line(cx - 85, by, cx - 85, floorY, 'rgba(56,189,248,0.5)', 5);
+      } else {
+        line(cx - 90, by, cx + 90, by, 'rgba(56,189,248,0.5)', 9);
+        line(cx - 65, by, cx - 65, floorY, 'rgba(56,189,248,0.5)', 5);
+        line(cx + 65, by, cx + 65, floorY, 'rgba(56,189,248,0.5)', 5);
+      }
+      const sx = inc ? cx + 20 : cx + 42, sy = inc ? by - 48 : by - 12;
+      const hx = inc ? cx - 55 : cx - 50, hy = by - 12;
+      line(hx, hy, sx, sy, body, 11);
+      dot(inc ? cx + 42 : cx + 70, inc ? by - 68 : by - 16, 15, body);
+      line(hx, hy, cx - 85, by + 12, body, 9); line(cx - 85, by + 12, cx - 85, floorY, body, 9);
+      const barY = sy - 24 - phase * 68;
+      const ex = sx - 24 + phase * 16, ey = (sy + barY) / 2 + 10;
+      line(sx, sy, ex, ey, act, 9); line(ex, ey, sx - 4, barY, act, 9);
+      dot(sx - 4, barY, 17, eq, true);
+    } else if (pattern === 'CHEST_FLY' || pattern === 'REVERSE_FLY') {
+      const cy = h * 0.45, sp = pattern === 'CHEST_FLY' ? (1 - phase) : phase;
+      dot(cx, cy - 40, 15, body); line(cx, cy - 22, cx, cy + 45, body, 13);
+      const ax = 22 + sp * 85, ay = cy - 10 + sp * 12;
+      line(cx - 12, cy - 14, cx - ax, ay, act, 9); line(cx + 12, cy - 14, cx + ax, ay, act, 9);
+      dot(cx - ax, ay, 8, eq); dot(cx + ax, ay, 8, eq);
+    } else if (pattern === 'ROW') {
+      const hx = cx - 35, hy = h * 0.62, sx = cx + 20, sy = h * 0.40;
+      line(hx, hy, cx + 35, h * 0.66, body, 9); line(cx + 35, h * 0.66, cx + 55, floorY, body, 9);
+      line(hx, hy, sx, sy, body, 12); dot(sx + 12, sy - 24, 15, body);
+      const px = w * 0.85, py = h * 0.46; dot(px, py, 9, eq);
+      const handX = sx + 75 - phase * 62, handY = sy + 18, elbX = sx - phase * 32, elbY = sy + 22;
+      line(px, py, handX, handY, 'rgba(56,189,248,0.5)', 3);
+      line(sx, sy, elbX, elbY, act, 9); line(elbX, elbY, handX, handY, act, 9); dot(handX, handY, 8, eq);
+    } else if (pattern === 'PULL_DOWN' || pattern === 'PULL_UP') {
+      const barY = h * 0.14; line(cx - 90, barY, cx + 90, barY, eq, 7);
+      const pull = pattern === 'PULL_UP' ? phase * 42 : 0;
+      const headY = h * 0.42 - pull, shY = headY + 24, hipY = shY + 58;
+      dot(cx, headY, 14, body); line(cx, shY, cx, hipY, body, 12);
+      if (pattern === 'PULL_UP') { line(cx, hipY, cx - 12, hipY + 42, body, 9); line(cx, hipY, cx + 12, hipY + 42, body, 9); }
+      else { line(cx, hipY, cx + 35, hipY + 6, body, 9); line(cx + 35, hipY + 6, cx + 35, floorY, body, 9); }
+      const handY = pattern === 'PULL_UP' ? barY : (barY + 14 + phase * 52);
+      const elbX = 36 + phase * 16, elbY = (shY + handY) / 2 + phase * 14;
+      line(cx - 10, shY, cx - elbX, elbY, act, 9); line(cx - elbX, elbY, cx - 42, handY, act, 9);
+      line(cx + 10, shY, cx + elbX, elbY, act, 9); line(cx + elbX, elbY, cx + 42, handY, act, 9);
+      if (pattern === 'PULL_DOWN') line(cx - 56, handY, cx + 56, handY, eq, 6);
+    } else if (pattern === 'SHOULDER_PRESS') {
+      const sy = h * 0.44; dot(cx, sy - 24, 15, body); line(cx, sy, cx, h * 0.72, body, 13);
+      line(cx, h * 0.72, cx - 28, floorY, body, 9); line(cx, h * 0.72, cx + 28, floorY, body, 9);
+      const handY = sy - 6 - phase * 62, elbY = sy + 14 - phase * 32;
+      line(cx - 14, sy, cx - 42, elbY, act, 9); line(cx - 42, elbY, cx - 34, handY, act, 9);
+      line(cx + 14, sy, cx + 42, elbY, act, 9); line(cx + 42, elbY, cx + 34, handY, act, 9);
+      dot(cx - 34, handY, 9, eq); dot(cx + 34, handY, 9, eq);
+    } else if (pattern === 'LATERAL_RAISE') {
+      const sy = h * 0.36; dot(cx, sy - 24, 15, body); line(cx, sy, cx, h * 0.62, body, 13);
+      line(cx, h * 0.62, cx - 16, floorY, body, 9); line(cx, h * 0.62, cx + 16, floorY, body, 9);
+      const ang = (15 + phase * 75) * Math.PI / 180, dx = Math.sin(ang) * 66, dy = Math.cos(ang) * 66;
+      line(cx - 12, sy, cx - 12 - dx, sy + dy, act, 9); line(cx + 12, sy, cx + 12 + dx, sy + dy, act, 9);
+      dot(cx - 12 - dx, sy + dy, 8, eq); dot(cx + 12 + dx, sy + dy, 8, eq);
+    } else if (pattern === 'BICEP_CURL') {
+      const sy = h * 0.36, hy = h * 0.60, ex = cx + 6, ey = h * 0.50;
+      dot(cx, sy - 24, 15, body); line(cx, sy, cx, hy, body, 12);
+      line(cx, hy, cx - 10, floorY, body, 9); line(cx, hy, cx + 10, floorY, body, 9);
+      line(cx, sy, ex, ey, body, 9);
+      const ang = (-70 + phase * 135) * Math.PI / 180, hx = ex + Math.cos(ang) * 48, handY = ey - Math.sin(ang) * 48;
+      line(ex, ey, hx, handY, act, 10); dot(hx, handY, 10, eq);
+    } else if (pattern === 'TRICEP_PUSHDOWN' || pattern === 'TRICEP_OVERHEAD') {
+      const sy = h * 0.36, hy = h * 0.60;
+      dot(cx, sy - 24, 15, body); line(cx, sy, cx, hy, body, 12);
+      line(cx, hy, cx - 10, floorY, body, 9); line(cx, hy, cx + 10, floorY, body, 9);
+      if (pattern === 'TRICEP_PUSHDOWN') {
+        const ex = cx + 10, ey = h * 0.49, ang = (20 - phase * 100) * Math.PI / 180;
+        const hx = ex + Math.cos(ang) * 46, handY = ey - Math.sin(ang) * 46;
+        line(cx, sy, ex, ey, body, 9); line(ex, ey, hx, handY, act, 9);
+        line(cx + 52, h * 0.12, hx, handY, 'rgba(56,189,248,0.5)', 3); dot(hx, handY, 8, eq);
+      } else {
+        const ex = cx + 10, ey = h * 0.22, ang = (-125 + phase * 110) * Math.PI / 180;
+        const hx = ex + Math.cos(ang) * 44, handY = ey - Math.sin(ang) * 44;
+        line(cx, sy, ex, ey, body, 9); line(ex, ey, hx, handY, act, 9); dot(hx, handY, 8, eq);
+      }
+    } else if (pattern === 'SQUAT') {
+      const drop = phase * 48, hx = cx - phase * 18, hy = h * 0.52 + drop, kx = cx + 26, ky = h * 0.69 + drop * 0.25;
+      const sx = cx + 6 - phase * 6, sy = h * 0.30 + drop;
+      line(cx + 4, floorY, kx, ky, act, 11); line(kx, ky, hx, hy, act, 11);
+      line(hx, hy, sx, sy, body, 12); dot(sx + 6, sy - 22, 14, body); dot(sx - 4, sy - 2, 13, eq, true);
+    } else if (pattern === 'DEADLIFT_HINGE') {
+      const hx = cx - phase * 28, hy = h * 0.54 + phase * 8, ang = (-82 + phase * 65) * Math.PI / 180;
+      const sx = hx + Math.cos(ang) * 68, sy = hy + Math.sin(ang) * 68;
+      line(cx + 4, floorY, cx + 8, h * 0.70, act, 10); line(cx + 8, h * 0.70, hx, hy, act, 10);
+      line(hx, hy, sx, sy, act, 12); dot(sx + 12, sy - 18, 14, body);
+      const bx = sx + 8, by = sy + 52 - phase * 8;
+      line(sx, sy, bx, by, body, 8); dot(bx, by, 15, eq, true);
+    } else if (pattern === 'LEG_PRESS') {
+      const hx = cx - 60, hy = h * 0.68, sx = hx - 42, sy = h * 0.44;
+      line(hx, hy, sx, sy, body, 12); dot(sx - 10, sy - 22, 14, body);
+      const slX = w * 0.72 - phase * 42, slY = h * 0.36 + phase * 22, kx = hx + 48 - phase * 16, ky = h * 0.52 + phase * 14;
+      line(hx, hy, kx, ky, act, 11); line(kx, ky, slX, slY, act, 11);
+      line(slX, slY - 30, slX + 16, slY + 26, eq, 9);
+    } else if (pattern === 'LEG_CURL' || pattern === 'LEG_EXTENSION') {
+      const ext = pattern === 'LEG_EXTENSION', hx = cx - 25, hy = h * 0.60, kx = hx + 46;
+      line(hx - 12, h * 0.34, hx, hy, body, 12); dot(hx - 12, h * 0.14, 14, body); line(hx, hy, kx, hy, body, 10);
+      const ang = (ext ? (85 - phase * 80) : (5 + phase * 85)) * Math.PI / 180;
+      const ax = kx + Math.cos(ang) * 52, ay = hy + Math.sin(ang) * 52;
+      line(kx, hy, ax, ay, act, 10); dot(ax, ay, 8, eq);
+    } else if (pattern === 'CALF_RAISE') {
+      const lift = phase * 18;
+      ctx.fillStyle = 'rgba(56,189,248,0.4)'; ctx.fillRect(cx - 35, floorY - 16, 70, 16);
+      line(cx, floorY - 18 - lift, cx, h * 0.68 - lift, act, 12);
+      line(cx, h * 0.68 - lift, cx, h * 0.28 - lift, body, 12); dot(cx, h * 0.28 - lift - 22, 14, body);
+    } else if (pattern === 'HANGING_KNEE_RAISE') {
+      const barY = h * 0.14; line(cx - 75, barY, cx + 75, barY, eq, 7);
+      const sy = h * 0.34, hy = h * 0.56;
+      line(cx - 16, barY, cx - 8, sy, body, 8); line(cx + 16, barY, cx + 8, sy, body, 8);
+      dot(cx, sy - 14, 13, body); line(cx, sy, cx, hy, body, 11);
+      const ang = (85 - phase * 95) * Math.PI / 180, kx = cx + Math.cos(ang) * 40, ky = hy + Math.sin(ang) * 40;
+      line(cx, hy, kx, ky, act, 10); line(kx, ky, kx - 4, ky + 32, act, 9);
+    } else if (pattern === 'CABLE_CRUNCH') {
+      const hx = cx - 18, hy = h * 0.64;
+      line(cx - 10, floorY - 6, cx - 48, floorY - 6, body, 9); line(cx - 10, floorY - 6, hx, hy, body, 9);
+      const sx = hx + 12 + phase * 38, sy = hy - 56 + phase * 36;
+      line(hx, hy, sx, sy, act, 12); dot(sx + 8, sy - 16, 13, body);
+      line(cx + 70, h * 0.14, sx + 14, sy - 6, 'rgba(56,189,248,0.5)', 3);
+    } else if (pattern === 'PLANK') {
+      const p = Math.sin(phase * Math.PI) * 3;
+      line(cx - 85, floorY - 6, cx - 10, h * 0.62 + p, act, 10);
+      line(cx - 10, h * 0.62 + p, cx + 68, h * 0.62, act, 11);
+      line(cx + 68, h * 0.62, cx + 68, floorY - 6, body, 9);
+      line(cx + 68, floorY - 6, cx + 94, floorY - 6, body, 8); dot(cx + 86, h * 0.62 - 12, 13, body);
+    } else if (pattern === 'WALK_RUN') {
+      const str = Math.sin(phase * Math.PI * 2), b = Math.abs(str) * 6;
+      const hy = h * 0.54 - b, sy = h * 0.30 - b;
+      dot(cx + 8, sy - 22, 14, body); line(cx, hy, cx + 6, sy, body, 12);
+      line(cx, hy, cx + str * 36, floorY - 4, act, 10); line(cx, hy, cx - str * 36, floorY - 4, 'rgba(34,197,94,0.55)', 10);
+      line(cx + 6, sy, cx - str * 28, h * 0.46, eq, 8); line(cx + 6, sy, cx + str * 28, h * 0.46, 'rgba(56,189,248,0.55)', 8);
+    } else {
+      const sway = phase * 22, sy = h * 0.34;
+      dot(cx + sway, sy - 22, 14, body); line(cx, h * 0.58, cx + sway, sy, body, 12);
+      line(cx, h * 0.58, cx - 22, floorY, body, 9); line(cx, h * 0.58, cx + 22, floorY, body, 9);
+      line(cx + sway, sy, cx + sway + 34, sy - 26, act, 8); line(cx + sway, sy, cx + sway - 34, sy - 26, act, 8);
+    }
+    animRafId = requestAnimationFrame(frame);
+  }
+  animRafId = requestAnimationFrame(frame);
+}
+
+function drawMuscleMap(primary, secondary) {
+  const canvas = document.getElementById('muscleMapCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const col = (name) => primary.includes(name) ? 'rgba(34,197,94,0.85)' : secondary.includes(name) ? 'rgba(245,158,11,0.75)' : null;
+  const frontCx = w * 0.28, backCx = w * 0.72, topY = 14, s = 0.92;
+
+  const drawBody = (cx, label) => {
+    ctx.fillStyle = '#131317'; ctx.strokeStyle = '#383844'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, topY + 12 * s, 12 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const rr = (x, y, rw, rh) => {
+      ctx.beginPath(); ctx.roundRect(x, y, rw, rh, 8); ctx.fill(); ctx.stroke();
+    };
+    rr(cx - 24 * s, topY + 28 * s, 48 * s, 62 * s);
+    rr(cx - 37 * s, topY + 32 * s, 11 * s, 58 * s);
+    rr(cx + 26 * s, topY + 32 * s, 11 * s, 58 * s);
+    rr(cx - 21 * s, topY + 92 * s, 18 * s, 70 * s);
+    rr(cx + 3 * s, topY + 92 * s, 18 * s, 70 * s);
+    ctx.fillStyle = '#9CA3AF'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(label, cx, h - 4);
+  };
+  drawBody(frontCx, 'FRONT');
+  drawBody(backCx, 'BACK');
+
+  const fillRect = (c, x, y, rw, rh) => { if (!c) return; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x, y, rw, rh, 5); ctx.fill(); };
+  const fillCirc = (c, x, y, r) => { if (!c) return; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+
+  // Front
+  fillRect(col('Chest (Pecs)'), frontCx - 22 * s, topY + 34 * s, 20 * s, 16 * s);
+  fillRect(col('Chest (Pecs)'), frontCx + 2 * s, topY + 34 * s, 20 * s, 16 * s);
+  fillRect(col('Upper Chest'), frontCx - 20 * s, topY + 30 * s, 40 * s, 10 * s);
+  fillCirc(col('Front Shoulders'), frontCx - 26 * s, topY + 36 * s, 8 * s);
+  fillCirc(col('Front Shoulders'), frontCx + 26 * s, topY + 36 * s, 8 * s);
+  fillCirc(col('Side Shoulders'), frontCx - 29 * s, topY + 38 * s, 8 * s);
+  fillCirc(col('Side Shoulders'), frontCx + 29 * s, topY + 38 * s, 8 * s);
+  fillRect(col('Biceps'), frontCx - 35 * s, topY + 46 * s, 9 * s, 22 * s);
+  fillRect(col('Biceps'), frontCx + 26 * s, topY + 46 * s, 9 * s, 22 * s);
+  fillRect(col('Forearms'), frontCx - 37 * s, topY + 70 * s, 8 * s, 20 * s);
+  fillRect(col('Forearms'), frontCx + 29 * s, topY + 70 * s, 8 * s, 20 * s);
+  fillRect(col('Abs & Core'), frontCx - 12 * s, topY + 52 * s, 24 * s, 36 * s);
+  fillCirc(col('Cardio & Heart'), frontCx + 4 * s, topY + 40 * s, 10 * s);
+  fillRect(col('Quads'), frontCx - 20 * s, topY + 94 * s, 16 * s, 36 * s);
+  fillRect(col('Quads'), frontCx + 4 * s, topY + 94 * s, 16 * s, 36 * s);
+
+  // Back
+  fillCirc(col('Rear Shoulders'), backCx - 26 * s, topY + 36 * s, 8 * s);
+  fillCirc(col('Rear Shoulders'), backCx + 26 * s, topY + 36 * s, 8 * s);
+  fillRect(col('Mid & Upper Back'), backCx - 18 * s, topY + 30 * s, 36 * s, 20 * s);
+  fillRect(col('Lats'), backCx - 24 * s, topY + 46 * s, 16 * s, 26 * s);
+  fillRect(col('Lats'), backCx + 8 * s, topY + 46 * s, 16 * s, 26 * s);
+  fillRect(col('Lower Back'), backCx - 12 * s, topY + 68 * s, 24 * s, 18 * s);
+  fillRect(col('Triceps'), backCx - 35 * s, topY + 46 * s, 9 * s, 22 * s);
+  fillRect(col('Triceps'), backCx + 26 * s, topY + 46 * s, 9 * s, 22 * s);
+  fillRect(col('Glutes'), backCx - 20 * s, topY + 86 * s, 18 * s, 18 * s);
+  fillRect(col('Glutes'), backCx + 2 * s, topY + 86 * s, 18 * s, 18 * s);
+  fillRect(col('Hamstrings'), backCx - 19 * s, topY + 104 * s, 15 * s, 30 * s);
+  fillRect(col('Hamstrings'), backCx + 4 * s, topY + 104 * s, 15 * s, 30 * s);
+  fillRect(col('Calves'), backCx - 17 * s, topY + 136 * s, 12 * s, 24 * s);
+  fillRect(col('Calves'), backCx + 5 * s, topY + 136 * s, 12 * s, 24 * s);
+}
+
+// ================= RENDERERS =================
+function render() {
+  renderNav();
+  const app = document.getElementById('app');
+  if (currentTab === 'today') app.innerHTML = renderToday();
+  else if (currentTab === 'history') app.innerHTML = renderHistory();
+  else if (currentTab === 'progress') { app.innerHTML = renderProgress(); drawChart(); }
+  else if (currentTab === 'split') app.innerHTML = renderSplit();
+  else app.innerHTML = renderBackup();
+}
+
+function renderNav() {
+  const tabs = [
+    ['today', 'Today', '✎'],
+    ['history', 'History', '▦'],
+    ['progress', 'Progress', '↗'],
+    ['split', 'Split', '▤'],
+    ['backup', 'Data', '⛁']
+  ];
+  document.getElementById('nav').innerHTML = tabs.map(([id, label, icon]) =>
+    `<button class="${currentTab === id ? 'active' : ''}" onclick="currentTab='${id}';render()">
+      <span style="font-size:17px">${icon}</span><span>${label}</span>
+    </button>`
+  ).join('');
+}
+
+function renderToday() {
+  const isToday = selectedDate === todayIso();
+  const daySessions = state.sessions.filter(s => s.dateIso === selectedDate);
+  const dayCardio = (state.cardio || []).filter(c => c.dateIso === selectedDate);
+  let html = `
+    <div class="between" style="margin-bottom:14px">
+      <div>
+        <div class="label-mono ${isToday ? 'emerald' : 'amber'}">${isToday ? "TODAY'S NOTEBOOK" : 'EDITING LOG'}</div>
+        <h1>${esc(selectedDate)}</h1>
+      </div>
+      <div class="row">
+        ${!isToday ? `<button onclick="selectedDate=todayIso();render()">Today</button>` : ''}
+        <button class="blue-btn" onclick="openWalkRunModal()">Walk/Run</button>
+        <button class="primary" onclick="const n=prompt('Workout name (Upper, Lower, Push, Pull, etc.)'); if(n!==null)createSession(selectedDate,n)">+ Workout</button>
+      </div>
+    </div>`;
+
+  if (!daySessions.length && !dayCardio.length) {
+    html += `
+      <div class="card">
+        <h2>No session logged for this date.</h2>
+        <p class="muted" style="font-size:13px;margin:6px 0 12px">Load a day from your 5-Day Split, log walking/running, or start a blank workout.</p>
+        <button class="blue-btn" style="width:100%;margin-bottom:12px" onclick="openWalkRunModal()">🏃 Log Custom Walking / Running</button>
+        <div class="label-mono emerald" style="margin-bottom:6px">FROM YOUR 5-DAY SPLIT</div>
+        ${state.splits.map(sp => `<button style="width:100%;margin-bottom:6px;text-align:left" onclick="createSession(selectedDate, '${esc(sp.dayName)} — ${esc(sp.workoutTitle)}', state.splits.find(x=>x.id==='${sp.id}'))">${esc(sp.dayName)}: ${esc(sp.workoutTitle)} (${sp.exercises.length} items)</button>`).join('')}
+        <div style="margin-top:8px">
+          ${['Upper','Lower','Push','Pull','Legs + Abs','Recovery'].map(t => `<span class="chip" onclick="createSession(selectedDate,'${t}')">${t}</span>`).join('')}
+        </div>
+      </div>`;
+    return html;
+  }
+
+  dayCardio.forEach(c => {
+    const pace = c.distanceKm > 0 ? (c.durationMinutes / c.distanceKm) : 0;
+    const speed = (c.durationMinutes > 0 && c.distanceKm > 0) ? (c.distanceKm / (c.durationMinutes / 60)) : 0;
+    const extras = [
+      c.inclinePercent > 0 ? `Incline: ${fmt(c.inclinePercent)}%` : '',
+      c.steps > 0 ? `Steps: ${c.steps}` : '',
+      c.calories > 0 ? `${c.calories} kcal` : ''
+    ].filter(Boolean).join(' · ');
+    html += `
+      <div class="card" style="border-color:rgba(56,189,248,0.45)">
+        <div class="between">
+          <strong class="blue">🏃 ${esc(c.activityType)} • ${c.durationMinutes} min</strong>
+          <div class="row">
+            <button class="guide-btn" onclick="openGuideModal('${esc(c.activityType)}')">▶ Form</button>
+            <button class="ghost" onclick="deleteCardio('${c.id}')">✕</button>
+          </div>
+        </div>
+        <div class="row wrap" style="margin-top:6px;font-size:13px">
+          ${c.distanceKm > 0 ? `<span>Distance: <b>${fmt(c.distanceKm)} km</b></span>` : ''}
+          ${pace > 0 ? `<span class="emerald">Pace: <b>${fmt(pace)} min/km</b></span>` : ''}
+          ${speed > 0 ? `<span class="muted">${fmt(speed)} km/h</span>` : ''}
+        </div>
+        ${extras ? `<div class="label-mono muted" style="margin-top:5px">${extras}</div>` : ''}
+        ${c.notes ? `<div class="muted" style="font-size:12px;margin-top:5px">Note: ${esc(c.notes)}</div>` : ''}
+      </div>`;
+  });
+
+  daySessions.forEach(s => {
+    html += `
+      <div class="card">
+        <div class="between">
+          <h2 class="emerald" style="cursor:pointer" onclick="const n=prompt('Rename workout','${esc(s.workoutLabel)}');if(n){state.sessions.find(x=>x.id==='${s.id}').workoutLabel=n;save();render();}">${esc(s.workoutLabel)} ✎</h2>
+          <button class="ghost" onclick="deleteSession('${s.id}')">🗑</button>
+        </div>
+        ${s.exercises.map(ex => {
+          const prev = getPrevPerformance(ex.exerciseName, selectedDate);
+          const todayVol = ex.sets.reduce((a, st) => a + st.weightKg * st.reps, 0);
+          const prevText = prev ? `LAST (${prev.dateIso}): ${prev.sets.map(st => `${fmt(st.weightKg)}kg×${st.reps}`).join(' · ')}` : 'First recorded session for this exercise';
+          let diffBadge = '';
+          if (prev && todayVol > 0) {
+            const vd = todayVol - prev.vol;
+            diffBadge = `<div class="${vd >= 0 ? 'emerald' : 'amber'}" style="margin-top:3px">Vol ${vd >= 0 ? '+' : ''}${fmt(vd)}kg ${vd >= 0 ? '↑' : '↓'}</div>`;
+          }
+          return `
+            <div class="subcard">
+              <div class="between">
+                <strong style="cursor:pointer" onclick="const n=prompt('Rename exercise','${esc(ex.exerciseName)}');if(n){state.sessions.find(x=>x.id==='${s.id}').exercises.find(e=>e.id==='${ex.id}').exerciseName=n;save();render();}">${esc(ex.exerciseName)}</strong>
+                <div class="row">
+                  <button class="guide-btn" onclick="openGuideModal('${esc(ex.exerciseName)}')">▶ Form & Muscles</button>
+                  <button class="ghost" onclick="deleteExercise('${s.id}','${ex.id}')">✕</button>
+                </div>
+              </div>
+              <div class="prev-box">
+                <div class="${prev ? 'blue' : 'muted'}">${esc(prevText)}</div>
+                ${diffBadge}
+              </div>
+              <div class="set-grid label-mono muted"><span>SET</span><span>KG</span><span>REPS</span><span></span></div>
+              ${ex.sets.map(st => `
+                <div class="set-grid">
+                  <span class="label-mono muted">#${st.setNumber}</span>
+                  <input type="number" step="0.5" value="${st.weightKg || ''}" placeholder="0" oninput="updateSet('${s.id}','${ex.id}','${st.id}','weightKg',this.value)" />
+                  <input type="number" value="${st.reps || ''}" placeholder="0" oninput="updateSet('${s.id}','${ex.id}','${st.id}','reps',this.value)" />
+                  <button class="ghost" onclick="deleteSet('${s.id}','${ex.id}','${st.id}')">−</button>
+                </div>`).join('')}
+              <button class="ghost emerald" style="margin-top:8px;font-size:12px" onclick="addSet('${s.id}','${ex.id}')">+ Add Set</button>
+            </div>`;
+        }).join('')}
+        <div class="row" style="margin-top:12px">
+          <input id="newEx-${s.id}" placeholder="Add exercise (e.g. Bench Press)" />
+          <button class="primary" onclick="const el=document.getElementById('newEx-${s.id}');addExerciseToSession('${s.id}',el.value)">+</button>
+        </div>
+        <textarea style="margin-top:10px" rows="2" placeholder="Workout notes..." oninput="state.sessions.find(x=>x.id==='${s.id}').notes=this.value;save()">${esc(s.notes)}</textarea>
+      </div>`;
+  });
+  return html;
+}
+
+function renderHistory() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const firstDay = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const logged = new Set([
+    ...state.sessions.map(s => s.dateIso),
+    ...(state.cardio || []).map(c => c.dateIso)
+  ]);
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const has = logged.has(iso), sel = historyPickedDate === iso;
+    cells += `<div class="cal-cell ${has ? 'has-log' : ''} ${sel ? 'selected' : ''}" onclick="historyPickedDate='${iso}';render()">${d}${has ? '<div class="dot"></div>' : ''}</div>`;
+  }
+  const pickedSess = state.sessions.filter(s => s.dateIso === historyPickedDate);
+  const pickedCardio = (state.cardio || []).filter(c => c.dateIso === historyPickedDate);
+  return `
+    <div class="label-mono emerald">WORKOUT CALENDAR & HISTORY</div>
+    <div class="between" style="margin:8px 0">
+      <button onclick="calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);render()">‹</button>
+      <h2>${calMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}</h2>
+      <button onclick="calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);render()">›</button>
+    </div>
+    <div class="cal-grid label-mono muted" style="text-align:center"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div class="cal-grid">${cells}</div>
+    <div class="between" style="margin:14px 0 8px">
+      <h2>${historyPickedDate}</h2>
+      <button onclick="selectedDate='${historyPickedDate}';currentTab='today';render()">${(pickedSess.length || pickedCardio.length) ? 'Open & Edit' : 'Log on Date'}</button>
+    </div>
+    ${(!pickedSess.length && !pickedCardio.length) ? '<p class="muted">No workouts or cardio logged on this date.</p>' : ''}
+    ${pickedCardio.map(c => `<div class="card" style="border-color:rgba(56,189,248,0.4)"><strong class="blue">🏃 ${esc(c.activityType)} • ${c.durationMinutes} min</strong><div style="font-size:13px;margin-top:4px">${c.distanceKm > 0 ? fmt(c.distanceKm) + ' km ' : ''}${c.steps > 0 ? '· ' + c.steps + ' steps' : ''}</div></div>`).join('')}
+    ${pickedSess.map(s => `<div class="card" onclick="selectedDate='${historyPickedDate}';currentTab='today';render()"><strong class="emerald">${esc(s.workoutLabel)}</strong>${s.exercises.map(e => `<div style="font-size:13px;margin-top:4px">• ${esc(e.exerciseName)}: ${e.sets.map(st => `${fmt(st.weightKg)}kg×${st.reps}`).join(', ')}</div>`).join('')}</div>`).join('')}`;
+}
+
+function renderProgress() {
+  const names = [...new Set(state.sessions.flatMap(s => s.exercises.map(e => e.exerciseName)))].sort();
+  if (!chartExercise || !names.includes(chartExercise)) chartExercise = names[0] || '';
+  const totalVol = state.sessions.reduce((a, s) => a + s.exercises.reduce((b, e) => b + e.sets.reduce((c, st) => c + st.weightKg * st.reps, 0), 0), 0);
+  const cardioMin = (state.cardio || []).reduce((a, c) => a + c.durationMinutes, 0);
+  return `
+    <div class="label-mono emerald">PERFORMANCE ANALYTICS</div>
+    <h1 style="margin-bottom:12px">Progress Tracker</h1>
+    <div class="stat-grid">
+      <div class="card"><div class="label-mono muted">SESSIONS</div><h1 class="emerald">${state.sessions.length}</h1></div>
+      <div class="card"><div class="label-mono muted">CARDIO MIN</div><h1 class="blue">${cardioMin}</h1></div>
+    </div>
+    <div class="card"><div class="label-mono muted">TOTAL LIFTED VOLUME</div><h1 class="emerald">${fmt(totalVol)} kg</h1></div>
+    <div class="card">
+      <div class="label-mono blue">STRENGTH PROGRESSION (MAX KG)</div>
+      ${names.length ? `<div style="margin:6px 0">${names.map(n => `<span class="chip" style="border-color:${n === chartExercise ? 'var(--emerald)' : 'var(--border)'}" onclick="chartExercise='${esc(n)}';render()">${esc(n)}</span>`).join('')}</div><canvas id="progCanvas" class="chart-canvas" width="460" height="150"></canvas>` : '<p class="muted">Log exercises to view progression charts.</p>'}
+    </div>`;
+}
+
+function drawChart() {
+  const c = document.getElementById('progCanvas');
+  if (!c || !chartExercise) return;
+  const ctx = c.getContext('2d');
+  const pts = state.sessions.slice().sort((a, b) => a.dateIso.localeCompare(b.dateIso))
+    .map(s => {
+      const ex = s.exercises.find(e => e.exerciseName.toLowerCase() === chartExercise.toLowerCase());
+      return ex && ex.sets.length ? { d: s.dateIso, w: Math.max(...ex.sets.map(st => st.weightKg)) } : null;
+    }).filter(Boolean);
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!pts.length) return;
+  const maxW = Math.max(...pts.map(p => p.w), 1), minW = Math.min(...pts.map(p => p.w));
+  const span = Math.max(maxW - minW, 1);
+  ctx.strokeStyle = '#22C55E'; ctx.lineWidth = 3; ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = pts.length === 1 ? c.width / 2 : 24 + (i / (pts.length - 1)) * (c.width - 48);
+    const y = c.height - 24 - ((p.w - minW) / span) * (c.height - 48);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  pts.forEach((p, i) => {
+    const x = pts.length === 1 ? c.width / 2 : 24 + (i / (pts.length - 1)) * (c.width - 48);
+    const y = c.height - 24 - ((p.w - minW) / span) * (c.height - 48);
+    ctx.fillStyle = '#22C55E'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#9CA3AF'; ctx.font = '11px monospace'; ctx.fillText(`${fmt(p.w)}kg`, x - 14, y - 10);
+  });
+}
+
+function renderSplit() {
+  return `
+    <div class="between" style="margin-bottom:12px">
+      <div><div class="label-mono emerald">5-DAY WORKOUT SPLIT</div><h1>Weekly Blueprint</h1></div>
+      <div class="row">
+        <button class="blue-btn" onclick="if(confirm('Restore default 5-day split?')){state.splits=JSON.parse(JSON.stringify(DEFAULT_5DAY_SPLIT));save();render();}">Reset 5-Day</button>
+        <button class="primary" onclick="const d=prompt('Day label (e.g. Monday)');const t=prompt('Focus (e.g. Push)');if(d||t){state.splits.push({id:uid(),dayName:d||'Day',workoutTitle:t||'Session',exercises:[]});save();render();}">+ Day</button>
+      </div>
+    </div>
+    <div class="card" style="background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.35)">
+      <div class="label-mono blue">TRAINING NOTES</div>
+      <div style="font-size:13px;margin-top:4px;line-height:1.45">${TRAINING_NOTES}</div>
+      <div class="label-mono emerald" style="margin-top:6px">Tap ▶ Form on any exercise for animation & muscle map.</div>
+    </div>
+    ${state.splits.map(sp => `
+      <div class="card">
+        <div class="between">
+          <div><div class="label-mono blue">${esc(sp.dayName)}</div><h2>${esc(sp.workoutTitle)}</h2></div>
+          <button class="ghost" onclick="state.splits=state.splits.filter(x=>x.id!=='${sp.id}');save();render()">🗑</button>
+        </div>
+        ${sp.exercises.map(ex => `
+          <div class="between" style="margin-top:8px">
+            <div style="flex:1;cursor:pointer" onclick="openGuideModal('${esc(ex.exerciseName)}')"><b>${esc(ex.exerciseName)}</b> <span class="muted">(${ex.targetSets} × ${esc(ex.targetReps)})</span></div>
+            <div class="row">
+              <button class="guide-btn" onclick="openGuideModal('${esc(ex.exerciseName)}')">▶ Form</button>
+              <button class="ghost" onclick="const s=state.splits.find(x=>x.id==='${sp.id}');s.exercises=s.exercises.filter(e=>e.id!=='${ex.id}');save();render()">✕</button>
+            </div>
+          </div>`).join('')}
+        <div class="row" style="margin-top:10px">
+          <input id="spEx-${sp.id}" placeholder="Exercise" style="flex:2" />
+          <input id="spSets-${sp.id}" type="number" value="3" style="flex:0.7" />
+          <input id="spReps-${sp.id}" value="8-12" style="flex:1" />
+          <button class="primary" onclick="const n=document.getElementById('spEx-${sp.id}').value;if(n){state.splits.find(x=>x.id==='${sp.id}').exercises.push({id:uid(),exerciseName:n,targetSets:Number(document.getElementById('spSets-${sp.id}').value)||3,targetReps:document.getElementById('spReps-${sp.id}').value||'8-12'});save();render();}">+</button>
+        </div>
+      </div>`).join('')}`;
+}
+
+function renderBackup() {
+  return `
+    <div class="label-mono emerald">DATA STORAGE & BACKUP</div>
+    <h1 style="margin-bottom:12px">iPhone Local Storage</h1>
+    <div class="card">
+      <p class="muted" style="font-size:13px;line-height:1.5">• Stored locally on your iPhone 13 inside Safari/PWA persistent storage.<br>• Works 100% offline once added to your Home Screen.<br>• Export JSON backups anytime (compatible with the Android IronLog app).</p>
+    </div>
+    <button class="primary" style="width:100%;margin-bottom:10px" onclick="exportJson()">Export JSON Backup</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJson(this.files[0])" />
+    <button style="width:100%" onclick="document.getElementById('importFile').click()">Import JSON Backup</button>`;
+}
+
+function exportJson() {
+  const blob = new Blob([JSON.stringify({ app: 'IronLog', version: 2, ...state }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `ironlog_backup_${todayIso()}.json`; a.click();
+}
+
+function importJson(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (data.sessions) state.sessions = data.sessions;
+      if (data.splits) state.splits = data.splits;
+      if (data.cardio) state.cardio = data.cardio;
+      save(); alert('Backup imported!'); render();
+    } catch (e) { alert('Invalid backup file'); }
+  };
+  r.readAsText(file);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+render();
+</script>
+</body>
+</html>

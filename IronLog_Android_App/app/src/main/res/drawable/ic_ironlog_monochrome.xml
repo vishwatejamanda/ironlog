@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Spine strip -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36.5,28L40.5,28L40.5,80L36.5,80Q32,80 32,75.5L32,32.5Q32,28 36.5,28Z" />
+
+    <!-- Outer notebook frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36.5,28L71.5,28Q76,28 76,32.5L76,75.5Q76,80 71.5,80L36.5,80Q32,80 32,75.5L32,32.5Q32,28 36.5,28Z"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFFFFFFF" />
+
+    <!-- Dumbbell -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46.5,47.2L71.5,47.2L71.5,50.8L46.5,50.8Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M47,40.5L49.5,40.5Q50.5,40.5 50.5,41.5L50.5,56.5Q50.5,57.5 49.5,57.5L47,57.5Q46,57.5 46,56.5L46,41.5Q46,40.5 47,40.5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M68.5,40.5L71,40.5Q72,40.5 72,41.5L72,56.5Q72,57.5 71,57.5L68.5,57.5Q67.5,57.5 67.5,56.5L67.5,41.5Q67.5,40.5 68.5,40.5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M51.8,43L53.6,43Q54.4,43 54.4,43.8L54.4,54.2Q54.4,55 53.6,55L51.8,55Q51,55 51,54.2L51,43.8Q51,43 51.8,43Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M64.4,43L66.2,43Q67,43 67,43.8L67,54.2Q67,55 66.2,55L64.4,55Q63.6,55 63.6,54.2L63.6,43.8Q63.6,43 64.4,43Z" />
+
+    <!-- Ledger lines -->
+    <path
+        android:pathData="M47,64.2L70,64.2"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M47,70.4L63,70.4"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+</vector>

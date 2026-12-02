@@ -1,0 +1,166 @@
+import SwiftData
+import SwiftUI
+
+struct HistoryView: View {
+    @Bindable var vm: IronLogViewModel
+    var onOpenDateInEditor: (String) -> Void
+
+    @Query(sort: \WorkoutSession.createdAt, order: .forward) private var allSessions: [WorkoutSession]
+    @Query(sort: \CardioEntry.createdAt, order: .forward) private var allCardio: [CardioEntry]
+
+    @State private var currentMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
+    @State private var pickedDate = Date()
+
+    private var pickedIso: String { IronLogFormat.isoFormatter.string(from: pickedDate) }
+    private var loggedDates: Set<String> {
+        Set(allSessions.map(\.dateIso) + allCardio.map(\.dateIso))
+    }
+
+    var body: some View {
+        let pickedSessions = allSessions.filter { $0.dateIso == pickedIso }
+        let pickedCardio = allCardio.filter { $0.dateIso == pickedIso }
+
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("WORKOUT CALENDAR & HISTORY")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(IronLogTheme.accentPrimary)
+
+                    HStack {
+                        Button {
+                            currentMonth = Calendar.current.date(byAdding: .month, value: -1, to: currentMonth) ?? currentMonth
+                        } label: { Image(systemName: "chevron.left") }
+                        Spacer()
+                        Text(monthTitle(currentMonth))
+                            .font(.headline)
+                            .foregroundStyle(IronLogTheme.textPrimary)
+                        Spacer()
+                        Button {
+                            currentMonth = Calendar.current.date(byAdding: .month, value: 1, to: currentMonth) ?? currentMonth
+                        } label: { Image(systemName: "chevron.right") }
+                    }
+                    .foregroundStyle(IronLogTheme.textPrimary)
+
+                    calendarGrid
+
+                    HStack {
+                        Text(pickedIso)
+                            .font(.headline)
+                            .foregroundStyle(IronLogTheme.textPrimary)
+                        Spacer()
+                        Button {
+                            onOpenDateInEditor(pickedIso)
+                        } label: {
+                            Label(pickedSessions.isEmpty && pickedCardio.isEmpty ? "Log on Date" : "Open & Edit", systemImage: "pencil")
+                                .font(.caption.bold())
+                                .foregroundStyle(IronLogTheme.accentPrimary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(IronLogTheme.surfaceElevated)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+
+                    if pickedSessions.isEmpty && pickedCardio.isEmpty {
+                        Text("No workouts or cardio recorded on this date.")
+                            .font(.subheadline)
+                            .foregroundStyle(IronLogTheme.textSecondary)
+                    } else {
+                        ForEach(pickedCardio) { c in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(c.activityType) • \(c.durationMinutes) min")
+                                    .font(.headline)
+                                    .foregroundStyle(IronLogTheme.accentSteel)
+                                if c.distanceKm > 0 {
+                                    Text("\(IronLogFormat.num(c.distanceKm)) km")
+                                        .font(.subheadline)
+                                        .foregroundStyle(IronLogTheme.textPrimary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .ironCard(borderColor: IronLogTheme.accentSteel.opacity(0.4))
+                        }
+                        ForEach(pickedSessions) { s in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(s.workoutLabel)
+                                    .font(.headline)
+                                    .foregroundStyle(IronLogTheme.accentPrimary)
+                                ForEach(s.exercises.sorted { $0.orderIndex < $1.orderIndex }) { ex in
+                                    let line = ex.sets.sorted { $0.setNumber < $1.setNumber }
+                                        .map { "\(IronLogFormat.num($0.weightKg))kg×\($0.reps)" }
+                                        .joined(separator: ", ")
+                                    Text("• \(ex.exerciseName): \(line)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(IronLogTheme.textPrimary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .ironCard()
+                            .onTapGesture { onOpenDateInEditor(pickedIso) }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(IronLogTheme.bgBlack)
+            .navigationBarHidden(true)
+        }
+    }
+
+    private var calendarGrid: some View {
+        let cal = Calendar.current
+        let daysInMonth = cal.range(of: .day, in: .month, for: currentMonth)?.count ?? 30
+        let firstWeekday = (cal.component(.weekday, from: currentMonth) + 5) % 7 // Mon=0..Sun=6
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+
+        return VStack(spacing: 6) {
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(["M", "T", "W", "T", "F", "S", "S"], id: \.self) { d in
+                    Text(d)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(IronLogTheme.textSecondary)
+                }
+                ForEach(0..<firstWeekday, id: \.self) { _ in
+                    Color.clear.frame(height: 40)
+                }
+                ForEach(1...daysInMonth, id: \.self) { day in
+                    let cellDate = cal.date(byAdding: .day, value: day - 1, to: currentMonth) ?? currentMonth
+                    let iso = IronLogFormat.isoFormatter.string(from: cellDate)
+                    let hasLog = loggedDates.contains(iso)
+                    let isSelected = iso == pickedIso
+
+                    Button {
+                        pickedDate = cellDate
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text("\(day)")
+                                .font(.subheadline.weight(hasLog || isSelected ? .bold : .regular))
+                                .foregroundStyle(isSelected ? IronLogTheme.accentPrimary : IronLogTheme.textPrimary)
+                            if hasLog {
+                                Circle().fill(IronLogTheme.accentPrimary).frame(width: 5, height: 5)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(
+                            isSelected ? IronLogTheme.accentPrimary.opacity(0.22) :
+                                (hasLog ? IronLogTheme.surfaceElevated : IronLogTheme.surfaceDark)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(isSelected ? IronLogTheme.accentPrimary : IronLogTheme.borderSubtle, lineWidth: 1)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func monthTitle(_ date: Date) -> String {
+        let df = DateFormatter()
+        df.dateFormat = "MMMM yyyy"
+        return df.string(from: date)
+    }
+}

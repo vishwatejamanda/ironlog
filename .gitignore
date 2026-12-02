@@ -1,0 +1,18 @@
+# Android / Gradle build outputs & local config
+IronLog_Android_App/.gradle/
+IronLog_Android_App/build/
+IronLog_Android_App/app/build/
+IronLog_Android_App/local.properties
+*.apk
+*.aab
+
+# Xcode / iOS build outputs
+ios-app/build/
+ios-app/DerivedData/
+*.ipa
+*.xcarchive
+*.xcuserstate
+
+# OS / Editor
+.DS_Store
+Thumbs.db

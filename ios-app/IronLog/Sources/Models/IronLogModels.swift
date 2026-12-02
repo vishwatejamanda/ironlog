@@ -1,0 +1,299 @@
+import Foundation
+import SwiftData
+
+@Model
+final class WorkoutSession {
+    @Attribute(.unique) var id: String
+    var dateIso: String
+    var workoutLabel: String
+    var notes: String
+    var createdAt: Int64
+
+    @Relationship(deleteRule: .cascade, inverse: \ExerciseEntry.session)
+    var exercises: [ExerciseEntry] = []
+
+    init(
+        id: String = UUID().uuidString,
+        dateIso: String,
+        workoutLabel: String,
+        notes: String = "",
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.id = id
+        self.dateIso = dateIso
+        self.workoutLabel = workoutLabel
+        self.notes = notes
+        self.createdAt = createdAt
+    }
+}
+
+@Model
+final class ExerciseEntry {
+    @Attribute(.unique) var id: String
+    var exerciseName: String
+    var orderIndex: Int
+    var session: WorkoutSession?
+
+    @Relationship(deleteRule: .cascade, inverse: \SetEntry.exercise)
+    var sets: [SetEntry] = []
+
+    init(
+        id: String = UUID().uuidString,
+        exerciseName: String,
+        orderIndex: Int = 0,
+        session: WorkoutSession? = nil
+    ) {
+        self.id = id
+        self.exerciseName = exerciseName
+        self.orderIndex = orderIndex
+        self.session = session
+    }
+}
+
+@Model
+final class SetEntry {
+    @Attribute(.unique) var id: String
+    var setNumber: Int
+    var weightKg: Double
+    var reps: Int
+    var completed: Bool
+    var exercise: ExerciseEntry?
+
+    init(
+        id: String = UUID().uuidString,
+        setNumber: Int,
+        weightKg: Double = 0.0,
+        reps: Int = 0,
+        completed: Bool = true,
+        exercise: ExerciseEntry? = nil
+    ) {
+        self.id = id
+        self.setNumber = setNumber
+        self.weightKg = weightKg
+        self.reps = reps
+        self.completed = completed
+        self.exercise = exercise
+    }
+}
+
+@Model
+final class SplitDay {
+    @Attribute(.unique) var id: String
+    var dayName: String
+    var workoutTitle: String
+    var orderIndex: Int
+
+    @Relationship(deleteRule: .cascade, inverse: \SplitExercise.splitDay)
+    var exercises: [SplitExercise] = []
+
+    init(
+        id: String = UUID().uuidString,
+        dayName: String,
+        workoutTitle: String,
+        orderIndex: Int = 0
+    ) {
+        self.id = id
+        self.dayName = dayName
+        self.workoutTitle = workoutTitle
+        self.orderIndex = orderIndex
+    }
+}
+
+@Model
+final class SplitExercise {
+    @Attribute(.unique) var id: String
+    var exerciseName: String
+    var targetSets: Int
+    var targetReps: String
+    var orderIndex: Int
+    var splitDay: SplitDay?
+
+    init(
+        id: String = UUID().uuidString,
+        exerciseName: String,
+        targetSets: Int = 3,
+        targetReps: String = "8-12",
+        orderIndex: Int = 0,
+        splitDay: SplitDay? = nil
+    ) {
+        self.id = id
+        self.exerciseName = exerciseName
+        self.targetSets = targetSets
+        self.targetReps = targetReps
+        self.orderIndex = orderIndex
+        self.splitDay = splitDay
+    }
+}
+
+@Model
+final class CardioEntry {
+    @Attribute(.unique) var id: String
+    var dateIso: String
+    var activityType: String
+    var durationMinutes: Int
+    var distanceKm: Double
+    var inclinePercent: Double
+    var steps: Int
+    var calories: Int
+    var notes: String
+    var createdAt: Int64
+
+    init(
+        id: String = UUID().uuidString,
+        dateIso: String,
+        activityType: String = "Walking",
+        durationMinutes: Int = 25,
+        distanceKm: Double = 0.0,
+        inclinePercent: Double = 0.0,
+        steps: Int = 0,
+        calories: Int = 0,
+        notes: String = "",
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.id = id
+        self.dateIso = dateIso
+        self.activityType = activityType
+        self.durationMinutes = durationMinutes
+        self.distanceKm = distanceKm
+        self.inclinePercent = inclinePercent
+        self.steps = steps
+        self.calories = calories
+        self.notes = notes
+        self.createdAt = createdAt
+    }
+
+    var paceMinPerKm: Double {
+        distanceKm > 0 ? Double(durationMinutes) / distanceKm : 0
+    }
+
+    var speedKmH: Double {
+        (durationMinutes > 0 && distanceKm > 0) ? distanceKm / (Double(durationMinutes) / 60.0) : 0
+    }
+}
+
+@Model
+final class UserProfile {
+    @Attribute(.unique) var id: Int
+    var name: String
+    var age: Int
+    var heightCm: Double
+    var weightKg: Double
+    var dailyStepGoal: Int
+    var dailyCalorieGoal: Int
+    var dailyProteinGoalG: Int
+    var breakfastPlan: String
+    var lunchPlan: String
+    var snackPlan: String
+    var dinnerPlan: String
+    var dietNotes: String
+    var updatedAt: Int64
+
+    init(
+        id: Int = 1,
+        name: String = "",
+        age: Int = 0,
+        heightCm: Double = 0.0,
+        weightKg: Double = 0.0,
+        dailyStepGoal: Int = 8000,
+        dailyCalorieGoal: Int = 0,
+        dailyProteinGoalG: Int = 0,
+        breakfastPlan: String = "",
+        lunchPlan: String = "",
+        snackPlan: String = "",
+        dinnerPlan: String = "",
+        dietNotes: String = "",
+        updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.id = id
+        self.name = name
+        self.age = age
+        self.heightCm = heightCm
+        self.weightKg = weightKg
+        self.dailyStepGoal = dailyStepGoal
+        self.dailyCalorieGoal = dailyCalorieGoal
+        self.dailyProteinGoalG = dailyProteinGoalG
+        self.breakfastPlan = breakfastPlan
+        self.lunchPlan = lunchPlan
+        self.snackPlan = snackPlan
+        self.dinnerPlan = dinnerPlan
+        self.dietNotes = dietNotes
+        self.updatedAt = updatedAt
+    }
+
+    var bmi: Double {
+        guard heightCm > 50.0, weightKg > 10.0 else { return 0.0 }
+        let m = heightCm / 100.0
+        return weightKg / (m * m)
+    }
+
+    var bmiCategory: String {
+        switch bmi {
+        case ..<18.5: return "Underweight"
+        case ..<25.0: return "Normal"
+        case ..<30.0: return "Overweight"
+        default: return "Obese"
+        }
+    }
+}
+
+@Model
+final class DailySteps {
+    @Attribute(.unique) var dateIso: String
+    var steps: Int
+    var goalSteps: Int
+    var updatedAt: Int64
+
+    init(
+        dateIso: String,
+        steps: Int = 0,
+        goalSteps: Int = 8000,
+        updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.dateIso = dateIso
+        self.steps = steps
+        self.goalSteps = goalSteps
+        self.updatedAt = updatedAt
+    }
+}
+
+@Model
+final class ExerciseLink {
+    @Attribute(.unique) var exerciseKey: String
+    var customUrl: String
+    var label: String
+
+    init(exerciseKey: String, customUrl: String, label: String = "Custom Video / Guide") {
+        self.exerciseKey = exerciseKey
+        self.customUrl = customUrl
+        self.label = label
+    }
+}
+
+struct PreviousPerformance: Sendable {
+    let dateIso: String
+    let setsSummary: String
+    let totalVolume: Double
+    let maxWeight: Double
+    let totalReps: Int
+}
+
+enum IronLogFormat {
+    static func num(_ v: Double) -> String {
+        if v.truncatingRemainder(dividingBy: 1.0) == 0.0 {
+            return String(Int(v))
+        }
+        return String(format: "%.1f", v)
+    }
+
+    static func todayIso() -> String {
+        isoFormatter.string(from: Date())
+    }
+
+    static let isoFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+}

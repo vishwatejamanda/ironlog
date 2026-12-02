@@ -1,0 +1,34 @@
+workflows:
+  ios-simulator-build-and-test:
+    name: iOS Build & Unit Tests (No Signing Required)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate Xcode project (optional if using XcodeGen)
+        script: |
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen generate --spec ios-app/project.yml
+          fi
+      - name: Run Unit Tests on iPhone 13 Simulator
+        script: |
+          xcodebuild test \
+            -project ios-app/IronLog.xcodeproj \
+            -scheme IronLog \
+            -destination 'platform=iOS Simulator,name=iPhone 13' \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Build Unsigned Archive for Sideloading / Distribution
+        script: |
+          xcodebuild archive \
+            -project ios-app/IronLog.xcodeproj \
+            -scheme IronLog \
+            -archivePath build/IronLog.xcarchive \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -R build/IronLog.xcarchive/Products/Applications/IronLog.app build/Payload/
+          cd build && zip -r IronLog-unsigned.ipa Payload
+    artifacts:
+      - build/IronLog-unsigned.ipa
+      - build/IronLog.xcarchive

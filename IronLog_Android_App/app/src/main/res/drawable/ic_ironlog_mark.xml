@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+
+    <!-- Notebook cover -->
+    <path
+        android:fillColor="#FF1C1E22"
+        android:pathData="M7,3L25,3Q28,3 28,6L28,26Q28,29 25,29L7,29Q4,29 4,26L4,6Q4,3 7,3Z" />
+
+    <!-- Copper spine -->
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M7,3L9.5,3L9.5,29L7,29Q4,29 4,26L4,6Q4,3 7,3Z" />
+
+    <!-- Border -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7,3L25,3Q28,3 28,6L28,26Q28,29 25,29L7,29Q4,29 4,26L4,6Q4,3 7,3Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFECE9E2" />
+
+    <!-- Dumbbell -->
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M12,12.6L25.5,12.6L25.5,14.6L12,14.6Z" />
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M12.3,9.2L14.2,9.2L14.2,18L12.3,18Z" />
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M23.3,9.2L25.2,9.2L25.2,18L23.3,18Z" />
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M14.7,10.6L16.1,10.6L16.1,16.6L14.7,16.6Z" />
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M21.4,10.6L22.8,10.6L22.8,16.6L21.4,16.6Z" />
+
+    <!-- Ledger lines -->
+    <path
+        android:pathData="M12.5,21.5L24.5,21.5"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF6B9AC4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M12.5,24.8L20.5,24.8"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF9BA1AC"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0A0A0C" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>IronLog — Minimal Digital Gym Notebook</title>
+<style>
+  :root {
+    --bg: #0A0A0C;
+    --surface: #131317;
+    --elevated: #1C1C22;
+    --border: #282830;
+    --emerald: #22C55E;
+    --blue: #38BDF8;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --text: #F4F4F6;
+    --muted: #9CA3AF;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    padding-bottom: 78px;
+  }
+  .container { max-width: 540px; margin: 0 auto; padding: 14px 16px; }
+  .label-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .emerald { color: var(--emerald); } .blue { color: var(--blue); } .amber { color: var(--amber); } .muted { color: var(--muted); }
+  h1 { font-size: 20px; margin: 2px 0 0; font-weight: 600; }
+  h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .subcard {
+    background: var(--elevated); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-top: 10px;
+  }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  button {
+    border: none; border-radius: 10px; padding: 9px 13px; font-weight: 600;
+    font-size: 13px; cursor: pointer; background: var(--elevated); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.primary { background: var(--emerald); color: #052E16; border: none; }
+  button.ghost { background: transparent; border: none; color: var(--muted); padding: 6px; }
+  input, textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 10px; font-size: 14px; font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--emerald); }
+  .chip {
+    display: inline-block; padding: 6px 11px; border-radius: 999px;
+    background: var(--elevated); border: 1px solid var(--border);
+    font-size: 12px; margin: 4px 4px 0 0; cursor: pointer;
+  }
+  .prev-box {
+    background: rgba(10,10,12,0.75); border-radius: 8px; padding: 8px;
+    margin: 8px 0; font-size: 12px;
+  }
+  .set-grid {
+    display: grid; grid-template-columns: 34px 1fr 1fr 30px; gap: 8px;
+    align-items: center; margin-top: 6px;
+  }
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 66px;
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: center; z-index: 50;
+  }
+  .nav button {
+    background: transparent; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 11px; padding: 6px 10px;
+  }
+  .nav button.active { color: var(--emerald); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; }
+  .cal-cell {
+    aspect-ratio: 1; border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--border); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 13px; cursor: pointer;
+  }
+  .cal-cell.has-log { background: var(--elevated); border-color: rgba(34,197,94,0.45); font-weight: 700; }
+  .cal-cell.selected { border-color: var(--emerald); background: rgba(34,197,94,0.18); color: var(--emerald); }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); margin-top: 2px; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  canvas { width: 100%; height: 145px; display: block; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="container" id="app"></div>
+<nav class="nav" id="nav"></nav>
+
+<script>
+const STORAGE_KEY = 'ironlog_digital_notebook_v1';
+const todayIso = () => new Date().toLocaleDateString('en-CA');
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { sessions: [], splits: [] };
+}
+
+let state = loadState();
+let currentTab = 'today';
+let selectedDate = todayIso();
+let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let historyPickedDate = todayIso();
+let chartExercise = '';
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function fmtDate(iso) {
+  const [y,m,d] = iso.split('-').map(Number);
+  return new Date(y, m-1, d).toLocaleDateString('en-US', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+}
+
+function getPreviousPerformance(exName, beforeIso) {
+  const clean = exName.trim().toLowerCase();
+  if (!clean) return null;
+  const past = state.sessions
+    .filter(s => s.dateIso < beforeIso)
+    .sort((a,b) => b.dateIso.localeCompare(a.dateIso));
+  for (const s of past) {
+    const found = s.exercises.find(e => e.name.trim().toLowerCase() === clean && e.sets.length > 0);
+    if (found) {
+      const vol = found.sets.reduce((acc, st) => acc + (Number(st.weight)||0)*(Number(st.reps)||0), 0);
+      const maxW = Math.max(...found.sets.map(st => Number(st.weight)||0));
+      const reps = found.sets.reduce((acc, st) => acc + (Number(st.reps)||0), 0);
+      return { dateIso: s.dateIso, sets: found.sets, vol, maxW, reps };
+    }
+  }
+  return null;
+}
+
+function createSession(label, splitId = null) {
+  const split = splitId ? state.splits.find(sp => sp.id === splitId) : null;
+  const exercises = split ? split.exercises.map(se => ({
+    id: uid(),
+    name: se.name,
+    sets: Array.from({ length: Math.max(1, Number(se.targetSets)||3) }, () => ({ id: uid(), weight: '', reps: '' }))
+  })) : [];
+  state.sessions.push({
+    id: uid(),
+    dateIso: selectedDate,
+    label: label || 'Workout',
+    notes: '',
+    exercises
+  });
+  save(); render();
+}
+
+function renderNav() {
+  const tabs = [
+    ['today', 'Today'],
+    ['history', 'History'],
+    ['progress', 'Progress'],
+    ['split', 'Split'],
+    ['data', 'Data']
+  ];
+  document.getElementById('nav').innerHTML = tabs.map(([id, name]) =>
+    `<button class="${currentTab===id?'active':''}" onclick="currentTab='${id}';render()"><span>${name}</span></button>`
+  ).join('');
+}
+
+function renderToday() {
+  const daySessions = state.sessions.filter(s => s.dateIso === selectedDate);
+  const isToday = selectedDate === todayIso();
+  let html = `
+    <div class="between" style="margin-bottom:14px;">
+      <div>
+        <div class="label-mono ${isToday?'emerald':'amber'}">${isToday ? "TODAY'S NOTEBOOK" : "EDITING HISTORICAL LOG"}</div>
+        <h1>${fmtDate(selectedDate)}</h1>
+      </div>
+      <div class="row">
+        ${!isToday ? `<button onclick="selectedDate=todayIso();render()">Today</button>` : ''}
+        <button class="primary" onclick="promptNewWorkout()">+ Workout</button>
+      </div>
+    </div>
+  `;
+
+  if (daySessions.length === 0) {
+    const tags = ['Push','Pull','Legs','Chest','Back','Shoulders','Arms','Upper','Lower'];
+    html += `<div class="card">
+      <h2>No workout logged for this date</h2>
+      <p class="muted" style="font-size:13px;">Start a blank session, tap a workout type, or load a day from your custom split.</p>
+      <div>${tags.map(t => `<span class="chip" onclick="createSession('${t}')">${t}</span>`).join('')}</div>
+      ${state.splits.length ? `<div style="margin-top:12px;"><div class="label-mono blue" style="margin-bottom:6px;">YOUR CUSTOM SPLIT</div>
+        ${state.splits.map(sp => `<button style="width:100%;margin-bottom:6px;text-align:left;" onclick="createSession('${sp.dayName} — ${sp.title}','${sp.id}')">${sp.dayName}: ${sp.title} (${sp.exercises.length} exercises)</button>`).join('')}
+      </div>` : ''}
+      <button style="width:100%;margin-top:10px;color:var(--emerald);" onclick="promptNewWorkout()">+ Custom Workout Name</button>
+    </div>`;
+  } else {
+    daySessions.forEach(s => {
+      html += `<div class="card">
+        <div class="between">
+          <h2 style="color:var(--emerald);cursor:pointer;" onclick="renameSession('${s.id}')">${escapeHtml(s.label)} ✎</h2>
+          <button class="ghost" onclick="deleteSession('${s.id}')">✕</button>
+        </div>
+        ${s.exercises.map(ex => renderExerciseCard(s, ex)).join('')}
+        <div class="row" style="margin-top:12px;">
+          <input id="new-ex-${s.id}" placeholder="Add exercise (e.g. Incline Bench)" onkeydown="if(event.key==='Enter')addExercise('${s.id}')" />
+          <button class="primary" onclick="addExercise('${s.id}')">+</button>
+        </div>
+        <div style="margin-top:10px;">
+          <div class="label-mono muted" style="margin-bottom:4px;">WORKOUT NOTES</div>
+          <textarea rows="2" placeholder="Form cues, energy, pump..." oninput="updateNotes('${s.id}', this.value)">${escapeHtml(s.notes||'')}</textarea>
+        </div>
+      </div>`;
+    });
+  }
+  return html;
+}
+
+function renderExerciseCard(session, ex) {
+  const prev = getPreviousPerformance(ex.name, session.dateIso);
+  const todayVol = ex.sets.reduce((a,st) => a + (Number(st.weight)||0)*(Number(st.reps)||0), 0);
+  const todayMax = Math.max(0, ...ex.sets.map(st => Number(st.weight)||0));
+  const todayReps = ex.sets.reduce((a,st) => a + (Number(st.reps)||0), 0);
+
+  let prevHtml = `<div class="label-mono muted" style="margin-top:4px;">First logged session for this exercise</div>`;
+  if (prev) {
+    const summary = prev.sets.map(st => `${st.weight||0}kg×${st.reps||0}`).join(' · ');
+    const vDiff = todayVol - prev.vol;
+    const wDiff = todayMax - prev.maxW;
+    const rDiff = todayReps - prev.reps;
+    let delta = '';
+    if (todayVol > 0) {
+      const parts = [];
+      if (wDiff > 0) parts.push(`+${wDiff.toFixed(1).replace(/\.0$/,'')}kg max`);
+      if (rDiff > 0) parts.push(`+${rDiff} reps`);
+      parts.push(`Vol ${vDiff >= 0 ? '+' : ''}${vDiff.toFixed(1).replace(/\.0$/,'')}kg ${vDiff >= 0 ? '↑' : '↓'}`);
+      delta = `<div class="label-mono ${vDiff>=0?'emerald':'amber'}" style="margin-top:3px;">${parts.join('  •  ')}</div>`;
+    }
+    prevHtml = `<div class="prev-box">
+      <div class="label-mono blue">LAST (${prev.dateIso}): ${summary}</div>
+      ${delta}
+    </div>`;
+  }
+
+  return `<div class="subcard">
+    <div class="between">
+      <strong style="cursor:pointer;" onclick="renameExercise('${session.id}','${ex.id}')">${escapeHtml(ex.name)} ✎</strong>
+      <button class="ghost" onclick="removeExercise('${session.id}','${ex.id}')">✕</button>
+    </div>
+    ${prevHtml}
+    <div class="set-grid label-mono muted">
+      <span>SET</span><span>WEIGHT (KG)</span><span>REPS</span><span></span>
+    </div>
+    ${ex.sets.map((st, idx) => `
+      <div class="set-grid">
+        <span class="label-mono muted">#${idx+1}</span>
+        <input type="number" step="0.5" placeholder="0" value="${st.weight}" oninput="updateSet('${session.id}','${ex.id}','${st.id}','weight',this.value)" />
+        <input type="number" placeholder="0" value="${st.reps}" oninput="updateSet('${session.id}','${ex.id}','${st.id}','reps',this.value)" />
+        <button class="ghost" onclick="removeSet('${session.id}','${ex.id}','${st.id}')">−</button>
+      </div>
+    `).join('')}
+    <button style="margin-top:8px;font-size:12px;color:var(--emerald);" onclick="addSet('${session.id}','${ex.id}')">+ Add Set</button>
+  </div>`;
+}
+
+function renderHistory() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const firstDay = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const loggedDates = new Set(state.sessions.map(s => s.dateIso));
+  const monthLabel = calMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const has = loggedDates.has(iso);
+    const sel = iso === historyPickedDate;
+    cells += `<div class="cal-cell ${has?'has-log':''} ${sel?'selected':''}" onclick="historyPickedDate='${iso}';render()">
+      <span>${d}</span>${has?'<span class="dot"></span>':''}
+    </div>`;
+  }
+
+  const pickedList = state.sessions.filter(s => s.dateIso === historyPickedDate);
+
+  return `
+    <div class="label-mono emerald">WORKOUT CALENDAR & HISTORY</div>
+    <div class="between" style="margin:8px 0;">
+      <button onclick="calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()-1,1);render()">‹</button>
+      <h2>${monthLabel}</h2>
+      <button onclick="calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1);render()">›</button>
+    </div>
+    <div class="cal-grid label-mono muted" style="text-align:center;">
+      <div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div><div>S</div>
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div class="between" style="margin:14px 0 8px;">
+      <h2>${fmtDate(historyPickedDate)}</h2>
+      <button class="primary" onclick="selectedDate=historyPickedDate;currentTab='today';render()">${pickedList.length?'Open & Edit':'Log on Date'}</button>
+    </div>
+    ${pickedList.length === 0 ? `<p class="muted" style="font-size:13px;">No workouts recorded on this date.</p>` :
+      pickedList.map(s => `<div class="card" onclick="selectedDate=historyPickedDate;currentTab='today';render()">
+        <strong class="emerald">${escapeHtml(s.label)}</strong>
+        ${s.exercises.map(ex => `<div style="font-size:13px;margin-top:4px;">• ${escapeHtml(ex.name)}: ${ex.sets.map(st=>`${st.weight||0}kg×${st.reps||0}`).join(', ')}</div>`).join('')}
+        ${s.notes ? `<div class="muted" style="font-size:12px;margin-top:6px;">Note: ${escapeHtml(s.notes)}</div>` : ''}
+      </div>`).join('')
+    }
+  `;
+}
+
+function renderProgress() {
+  const now = new Date();
+  const totalWorkouts = state.sessions.length;
+  const totalSets = state.sessions.reduce((a,s) => a + s.exercises.reduce((b,e) => b + e.sets.length, 0), 0);
+  const weekSessions = state.sessions.filter(s => (now - new Date(s.dateIso)) / 86400000 <= 7).length;
+  const monthSessions = state.sessions.filter(s => (now - new Date(s.dateIso)) / 86400000 <= 30).length;
+
+  const names = [...new Set(state.sessions.flatMap(s => s.exercises.map(e => e.name.trim())).filter(Boolean))].sort();
+  if (!chartExercise || !names.includes(chartExercise)) chartExercise = names[0] || '';
+
+  const points = chartExercise ? state.sessions
+    .slice().sort((a,b) => a.dateIso.localeCompare(b.dateIso))
+    .map(s => {
+      const sets = s.exercises.filter(e => e.name.trim().toLowerCase() === chartExercise.toLowerCase()).flatMap(e => e.sets);
+      if (!sets.length) return null;
+      return {
+        date: s.dateIso,
+        maxW: Math.max(...sets.map(st => Number(st.weight)||0)),
+        reps: sets.reduce((a,st) => a + (Number(st.reps)||0), 0)
+      };
+    }).filter(Boolean) : [];
+
+  setTimeout(() => {
+    if (points.length) {
+      drawLineChart('chartWeight', points.map(p => p.maxW), '#22C55E');
+      drawLineChart('chartReps', points.map(p => p.reps), '#38BDF8');
+    }
+  }, 0);
+
+  return `
+    <div class="label-mono emerald" style="margin-bottom:10px;">PROGRESS & ANALYTICS</div>
+    <div class="stat-grid">
+      <div class="card"><div class="label-mono muted">TOTAL WORKOUTS</div><h1>${totalWorkouts}</h1></div>
+      <div class="card"><div class="label-mono muted">TOTAL SETS</div><h1>${totalSets}</h1></div>
+      <div class="card"><div class="label-mono muted">LAST 7 DAYS</div><h1>${weekSessions}</h1></div>
+      <div class="card"><div class="label-mono muted">LAST 30 DAYS</div><h1>${monthSessions}</h1></div>
+    </div>
+    <div class="label-mono muted" style="margin-bottom:6px;">EXERCISE CHARTS</div>
+    ${names.length === 0 ? `<p class="muted" style="font-size:13px;">Log workouts to view exercise progress charts.</p>` : `
+      <div style="margin-bottom:10px;">${names.map(n => `<span class="chip" style="${n===chartExercise?'border-color:var(--emerald);color:var(--emerald);':''}" onclick="chartExercise='${escapeAttr(n)}';render()">${escapeHtml(n)}</span>`).join('')}</div>
+      ${points.length ? `
+        <div class="card">
+          <div class="between"><h2>${escapeHtml(chartExercise)} — Top Weight (kg)</h2><span class="label-mono emerald">${points[0].maxW} → ${points[points.length-1].maxW} kg</span></div>
+          <canvas id="chartWeight"></canvas>
+        </div>
+        <div class="card">
+          <div class="between"><h2>${escapeHtml(chartExercise)} — Total Reps</h2><span class="label-mono blue">${points[0].reps} → ${points[points.length-1].reps} reps</span></div>
+          <canvas id="chartReps"></canvas>
+        </div>
+      ` : ''}
+    `}
+  `;
+}
+
+function drawLineChart(canvasId, values, color) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  c.width = c.clientWidth * dpr;
+  c.height = c.clientHeight * dpr;
+  ctx.scale(dpr, dpr);
+  const w = c.clientWidth, h = c.clientHeight, pad = 16;
+  const min = Math.min(...values) * 0.9;
+  const max = Math.max(...values, min + 1) * 1.1;
+  const pts = values.map((v, i) => ({
+    x: values.length === 1 ? w / 2 : pad + (i / (values.length - 1)) * (w - pad * 2),
+    y: h - pad - ((v - min) / (max - min)) * (h - pad * 2)
+  }));
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+  ctx.fillStyle = color;
+  pts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); });
+}
+
+function renderSplit() {
+  return `
+    <div class="between" style="margin-bottom:12px;">
+      <div>
+        <div class="label-mono emerald">CUSTOM WORKOUT SPLIT</div>
+        <h1>Weekly Blueprint</h1>
+      </div>
+      <button class="primary" onclick="addSplitDay()">+ Add Day</button>
+    </div>
+    ${state.splits.length === 0 ? `<div class="card"><p class="muted" style="font-size:13px;">No routine forced. Tap <strong>+ Add Day</strong> to create your own split days, exercises, target sets, and target reps.</p></div>` :
+      state.splits.map(sp => `<div class="card">
+        <div class="between">
+          <div>
+            <div class="label-mono blue">${escapeHtml(sp.dayName)}</div>
+            <h2>${escapeHtml(sp.title)}</h2>
+          </div>
+          <div class="row">
+            <button class="ghost" onclick="editSplitDay('${sp.id}')">✎</button>
+            <button class="ghost" onclick="deleteSplitDay('${sp.id}')">✕</button>
+          </div>
+        </div>
+        ${sp.exercises.map(ex => `<div class="between" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <div><strong>${escapeHtml(ex.name)}</strong><div class="label-mono muted">${ex.targetSets} sets × ${escapeHtml(ex.targetReps)} reps</div></div>
+          <button class="ghost" onclick="removeSplitEx('${sp.id}','${ex.id}')">✕</button>
+        </div>`).join('')}
+        <div class="row" style="margin-top:10px;">
+          <input id="sp-ex-${sp.id}" placeholder="Exercise" style="flex:2;" />
+          <input id="sp-sets-${sp.id}" type="number" value="3" style="flex:0.7;" />
+          <input id="sp-reps-${sp.id}" value="8-12" style="flex:1;" />
+          <button class="primary" onclick="addSplitEx('${sp.id}')">+</button>
+        </div>
+      </div>`).join('')
+    }
+  `;
+}
+
+function renderData() {
+  return `
+    <div class="label-mono emerald">DATA STORAGE & TRANSFER</div>
+    <h1 style="margin-bottom:12px;">Local-First Backup</h1>
+    <div class="card">
+      <h2>How Your Data Is Stored</h2>
+      <p class="muted" style="font-size:13px;line-height:1.5;">
+        • All workouts, custom splits, and notes are automatically saved in your device's local browser storage (<code>localStorage</code>) on every keystroke.<br/>
+        • Closing the browser or restarting your phone keeps all previous records intact.<br/>
+        • To transfer to another phone or back up safely, export a JSON file and import it on your new device.
+      </p>
+    </div>
+    <button class="primary" style="width:100%;margin-bottom:10px;" onclick="exportBackup()">Export JSON Backup</button>
+    <button style="width:100%;color:var(--blue);border-color:var(--blue);" onclick="document.getElementById('importFile').click()">Import JSON Backup</button>
+    <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importBackup(event)" />
+  `;
+}
+
+// Actions
+function promptNewWorkout() {
+  const name = prompt('Workout name (e.g. Push, Pull, Legs, Chest):');
+  if (name !== null) createSession(name.trim() || 'Workout');
+}
+function renameSession(id) {
+  const s = state.sessions.find(x => x.id === id);
+  const next = prompt('Rename workout:', s.label);
+  if (next && next.trim()) { s.label = next.trim(); save(); render(); }
+}
+function deleteSession(id) {
+  if (confirm('Delete this workout session?')) {
+    state.sessions = state.sessions.filter(x => x.id !== id); save(); render();
+  }
+}
+function addExercise(sessionId) {
+  const inp = document.getElementById('new-ex-' + sessionId);
+  if (!inp || !inp.value.trim()) return;
+  const s = state.sessions.find(x => x.id === sessionId);
+  s.exercises.push({ id: uid(), name: inp.value.trim(), sets: [{ id: uid(), weight: '', reps: '' }] });
+  save(); render();
+}
+function renameExercise(sid, eid) {
+  const s = state.sessions.find(x => x.id === sid);
+  const ex = s.exercises.find(x => x.id === eid);
+  const next = prompt('Rename exercise:', ex.name);
+  if (next && next.trim()) { ex.name = next.trim(); save(); render(); }
+}
+function removeExercise(sid, eid) {
+  const s = state.sessions.find(x => x.id === sid);
+  s.exercises = s.exercises.filter(x => x.id !== eid); save(); render();
+}
+function addSet(sid, eid) {
+  const s = state.sessions.find(x => x.id === sid);
+  const ex = s.exercises.find(x => x.id === eid);
+  const last = ex.sets[ex.sets.length - 1];
+  ex.sets.push({ id: uid(), weight: last ? last.weight : '', reps: last ? last.reps : '' });
+  save(); render();
+}
+function updateSet(sid, eid, stid, field, val) {
+  const s = state.sessions.find(x => x.id === sid);
+  const ex = s.exercises.find(x => x.id === eid);
+  const st = ex.sets.find(x => x.id === stid);
+  st[field] = val; save();
+}
+function removeSet(sid, eid, stid) {
+  const s = state.sessions.find(x => x.id === sid);
+  const ex = s.exercises.find(x => x.id === eid);
+  ex.sets = ex.sets.filter(x => x.id !== stid); save(); render();
+}
+function updateNotes(sid, val) {
+  const s = state.sessions.find(x => x.id === sid);
+  s.notes = val; save();
+}
+function addSplitDay() {
+  const dayName = prompt('Day label (e.g. Monday or Day 1):');
+  if (!dayName) return;
+  const title = prompt('Workout focus (e.g. Push, Pull, Legs):') || 'Session';
+  state.splits.push({ id: uid(), dayName: dayName.trim(), title: title.trim(), exercises: [] });
+  save(); render();
+}
+function editSplitDay(id) {
+  const sp = state.splits.find(x => x.id === id);
+  const d = prompt('Day label:', sp.dayName);
+  const t = prompt('Workout focus:', sp.title);
+  if (d) sp.dayName = d.trim();
+  if (t) sp.title = t.trim();
+  save(); render();
+}
+function deleteSplitDay(id) {
+  state.splits = state.splits.filter(x => x.id !== id); save(); render();
+}
+function addSplitEx(spId) {
+  const sp = state.splits.find(x => x.id === spId);
+  const name = document.getElementById('sp-ex-' + spId).value.trim();
+  const targetSets = document.getElementById('sp-sets-' + spId).value || '3';
+  const targetReps = document.getElementById('sp-reps-' + spId).value || '8-12';
+  if (!name) return;
+  sp.exercises.push({ id: uid(), name, targetSets, targetReps });
+  save(); render();
+}
+function removeSplitEx(spId, exId) {
+  const sp = state.splits.find(x => x.id === spId);
+  sp.exercises = sp.exercises.filter(x => x.id !== exId); save(); render();
+}
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ironlog_backup_${todayIso()}.json`;
+  a.click();
+}
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (Array.isArray(parsed.sessions)) {
+        state = { sessions: parsed.sessions, splits: parsed.splits || [] };
+        save(); render();
+        alert('Backup restored!');
+      }
+    } catch (err) { alert('Invalid JSON backup file.'); }
+  };
+  reader.readAsText(file);
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s) { return String(s).replace(/'/g, "\'"); }
+
+function render() {
+  renderNav();
+  const root = document.getElementById('app');
+  if (currentTab === 'today') root.innerHTML = renderToday();
+  else if (currentTab === 'history') root.innerHTML = renderHistory();
+  else if (currentTab === 'progress') root.innerHTML = renderProgress();
+  else if (currentTab === 'split') root.innerHTML = renderSplit();
+  else if (currentTab === 'data') root.innerHTML = renderData();
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Left spine -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.5,3L7.5,3L7.5,21L5.5,21Q4,21 4,19.5L4,4.5Q4,3 5.5,3Z" />
+
+    <!-- Notebook border -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M5.5,3L18.5,3Q20,3 20,4.5L20,19.5Q20,21 18.5,21L5.5,21Q4,21 4,19.5L4,4.5Q4,3 5.5,3Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFFFF" />
+
+    <!-- Crisp dumbbell -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.5,10.2L18,10.2L18,11.8L9.5,11.8Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.8,7.8L11.4,7.8L11.4,14.2L9.8,14.2Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16.1,7.8L17.7,7.8L17.7,14.2L16.1,14.2Z" />
+
+    <!-- Log line -->
+    <path
+        android:pathData="M9.8,16.8L17.5,16.8"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+</vector>

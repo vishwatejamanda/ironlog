@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle drop shadow behind notebook -->
+    <path
+        android:fillColor="#44000000"
+        android:pathData="M38,30.5L72.5,30.5Q77.5,30.5 77.5,35.5L77.5,77.5Q77.5,82.5 72.5,82.5L38,82.5Q33,82.5 33,77.5L33,35.5Q33,30.5 38,30.5Z" />
+
+    <!-- Notebook cover base -->
+    <path
+        android:fillColor="#FF1C1E22"
+        android:pathData="M36.5,28L71.5,28Q76,28 76,32.5L76,75.5Q76,80 71.5,80L36.5,80Q32,80 32,75.5L32,32.5Q32,28 36.5,28Z" />
+
+    <!-- Burnt copper binding spine -->
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M36.5,28L41,28L41,80L36.5,80Q32,80 32,75.5L32,32.5Q32,28 36.5,28Z" />
+
+    <!-- Subtle copper spine highlight -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M34.2,30L35.6,30L35.6,78L34.2,78Z" />
+
+    <!-- Spine crease -->
+    <path
+        android:fillColor="#FF121316"
+        android:pathData="M41,28L42.3,28L42.3,80L41,80Z" />
+
+    <!-- Crisp off-white notebook border -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36.5,28L71.5,28Q76,28 76,32.5L76,75.5Q76,80 71.5,80L36.5,80Q32,80 32,75.5L32,32.5Q32,28 36.5,28Z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFECE9E2" />
+
+    <!-- Heavy dumbbell bar -->
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M46.5,47.2L71.5,47.2L71.5,50.8L46.5,50.8Z" />
+
+    <!-- Dumbbell outer plates (cast iron off-white) -->
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M47,40.5L49.5,40.5Q50.5,40.5 50.5,41.5L50.5,56.5Q50.5,57.5 49.5,57.5L47,57.5Q46,57.5 46,56.5L46,41.5Q46,40.5 47,40.5Z" />
+    <path
+        android:fillColor="#FFECE9E2"
+        android:pathData="M68.5,40.5L71,40.5Q72,40.5 72,41.5L72,56.5Q72,57.5 71,57.5L68.5,57.5Q67.5,57.5 67.5,56.5L67.5,41.5Q67.5,40.5 68.5,40.5Z" />
+
+    <!-- Dumbbell inner collars (burnt copper) -->
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M51.8,43L53.6,43Q54.4,43 54.4,43.8L54.4,54.2Q54.4,55 53.6,55L51.8,55Q51,55 51,54.2L51,43.8Q51,43 51.8,43Z" />
+    <path
+        android:fillColor="#FFD97742"
+        android:pathData="M64.4,43L66.2,43Q67,43 67,43.8L67,54.2Q67,55 66.2,55L64.4,55Q63.6,55 63.6,54.2L63.6,43.8Q63.6,43 64.4,43Z" />
+
+    <!-- Center grip collar -->
+    <path
+        android:fillColor="#FF9BA1AC"
+        android:pathData="M56.2,46.6L61.8,46.6L61.8,51.4L56.2,51.4Z" />
+
+    <!-- Notebook ledger lines -->
+    <path
+        android:pathData="M47,64.2L70,64.2"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FF6B9AC4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M47,70.4L63,70.4"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FF9BA1AC"
+        android:strokeLineCap="round" />
+</vector>
