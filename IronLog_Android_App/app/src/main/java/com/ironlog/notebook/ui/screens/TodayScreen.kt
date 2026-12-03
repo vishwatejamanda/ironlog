@@ -45,7 +45,8 @@ import kotlin.math.roundToInt
 fun TodayScreen(
     vm: MainViewModel,
     onOpenProfile: () -> Unit = {},
-    onOpenFoodTab: () -> Unit = {}
+    onOpenFoodTab: () -> Unit = {},
+    onOpenSleepTab: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val selectedDateIso by vm.selectedDate.collectAsState()
@@ -56,6 +57,8 @@ fun TodayScreen(
     val todaySteps by vm.todaySteps.collectAsState()
     val allDailySteps by vm.allDailySteps.collectAsState()
     val allFood by vm.allFood.collectAsState()
+    val allSleepSessions by vm.allSleepSessions.collectAsState()
+    val allSleepEvents by vm.allSleepEvents.collectAsState()
     val isStepTrackingActive by vm.isStepTrackingActive.collectAsState()
     val exerciseLinksMap by vm.exerciseLinksMap.collectAsState()
     val gymReminder by vm.gymReminder.collectAsState()
@@ -248,6 +251,69 @@ fun TodayScreen(
                             Text(foodSummaryText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                         }
                         Text("Open Food →", style = MaterialTheme.typography.labelMedium, color = AccentPrimary)
+                    }
+                }
+            }
+
+            item {
+                val sleepForDate = remember(allSleepSessions, selectedDateIso) {
+                    allSleepSessions.firstOrNull { it.dateIso == selectedDateIso }
+                }
+                val nowMs = System.currentTimeMillis()
+                val bedH = userProfile?.targetBedtimeHour ?: 23
+                val bedM = userProfile?.targetBedtimeMinute ?: 0
+                val wakeH = userProfile?.targetWakeHour ?: 7
+                val wakeM = userProfile?.targetWakeMinute ?: 0
+                val activeNightIso = remember(nowMs, bedH, bedM) {
+                    SleepEngine.currentNightWakeDateIso(nowMs, bedH, bedM)
+                }
+                val (schedBed, _) = remember(activeNightIso, bedH, bedM, wakeH, wakeM) {
+                    SleepEngine.scheduledWindowMillis(activeNightIso, bedH, bedM, wakeH, wakeM)
+                }
+                val liveNightEval = remember(nowMs, schedBed, allSleepEvents, activeNightIso) {
+                    val evs = allSleepEvents.filter { it.nightDateIso == activeNightIso }.map {
+                        NightActivitySignal(
+                            timestampMillis = it.timestampMillis,
+                            stepDelta = it.stepDelta,
+                            screenActive = it.eventType.contains("SCREEN"),
+                            unlocked = it.eventType.contains("PICKUP") || it.eventType.contains("SCREEN")
+                        )
+                    }
+                    SleepEngine.evaluateLiveBedtimeStatus(nowMs, schedBed, evs)
+                }
+                val isAwakeAlert = selectedDateIso == todayIso &&
+                    (liveNightEval.state == OvernightState.NOT_ASLEEP_YET_STEPS || liveNightEval.state == OvernightState.NOT_ASLEEP_YET_SCREEN)
+
+                Surface(
+                    color = SurfaceDark,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, if (isAwakeAlert) AccentOchre else BorderSubtle),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenSleepTab() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Bedtime,
+                                contentDescription = null,
+                                tint = if (isAwakeAlert) AccentOchre else androidx.compose.ui.graphics.Color(0xFFF472B6),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            val sleepText = when {
+                                isAwakeAlert -> liveNightEval.headline
+                                sleepForDate != null -> "Sleep · ${SleepEngine.formatDuration(sleepForDate.totalSleepMinutes)} · Score ${sleepForDate.sleepScore} (${sleepForDate.qualityPercent}%)"
+                                else -> "Sleep · Not logged yet (Target ${String.format("%02d:%02d", bedH, bedM)})"
+                            }
+                            Text(sleepText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                        }
+                        Text("Open Sleep →", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFFF472B6))
                     }
                 }
             }

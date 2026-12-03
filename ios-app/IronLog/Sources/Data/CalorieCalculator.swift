@@ -251,9 +251,10 @@ enum CalorieCalculator {
         sessionsForDate: [WorkoutSession],
         cardioForDate: [CardioEntry],
         foodForDate: [FoodEntry],
-        dailySteps: Int
+        dailySteps: Int,
+        sleepForDate: SleepSession? = nil
     ) -> [DayTimelineLine] {
-        let hasAnything = !sessionsForDate.isEmpty || !cardioForDate.isEmpty || !foodForDate.isEmpty || dailySteps > 0
+        let hasAnything = !sessionsForDate.isEmpty || !cardioForDate.isEmpty || !foodForDate.isEmpty || dailySteps > 0 || sleepForDate != nil
         guard hasAnything else {
             return [DayTimelineLine(phase: "Summary", text: "Nothing was logged on this date.")]
         }
@@ -270,6 +271,16 @@ enum CalorieCalculator {
         func timeLabel(_ tsMs: Int64) -> String {
             let d = Date(timeIntervalSince1970: TimeInterval(tsMs) / 1000.0)
             return timeFmt.string(from: d)
+        }
+
+        if let sl = sleepForDate {
+            if sl.totalSleepMinutes == 0 {
+                lines.append(DayTimelineLine(phase: "Sleep", text: "No continuous sleep recorded overnight (\(sl.postBedtimeSteps) steps detected)."))
+            } else {
+                let wakeStr = timeLabel(sl.wakeTimeMillis)
+                let delayPart = sl.postBedtimeSteps > 0 ? " (\(sl.postBedtimeSteps) post-bedtime steps)" : ""
+                lines.append(DayTimelineLine(phase: "Sleep", text: "Slept \(SleepEngine.formatDuration(sl.totalSleepMinutes)) (Score \(sl.sleepScore), \(sl.qualityPercent)% quality), waking up at \(wakeStr)\(delayPart)."))
+            }
         }
 
         func describeFoods(_ category: String) -> String? {
@@ -337,5 +348,491 @@ enum CalorieCalculator {
         ))
 
         return lines
+    }
+}
+
+enum SleepStageType: String, Codable, Sendable {
+    case deep = "DEEP"
+    case core = "CORE"
+    case rem = "REM"
+    case awake = "AWAKE"
+
+    var label: String {
+        switch self {
+        case .deep: return "Deep"
+        case .core: return "Core"
+        case .rem: return "REM"
+        case .awake: return "Awake"
+        }
+    }
+}
+
+struct SleepSegment: Codable, Identifiable, Sendable {
+    var id: String { "\(type.rawValue)_\(startOffsetMin)_\(durationMin)" }
+    let type: SleepStageType
+    let startOffsetMin: Int
+    let durationMin: Int
+}
+
+struct NightActivitySignal: Sendable {
+    let timestampMillis: Int64
+    let stepDelta: Int
+    let screenActive: Bool
+    let unlocked: Bool
+    let note: String
+}
+
+enum OvernightState: Sendable {
+    case beforeBedtime
+    case notAsleepYetSteps
+    case notAsleepYetScreen
+    case asleepEstimated
+}
+
+struct LiveBedtimeEvaluation: Sendable {
+    let state: OvernightState
+    let headline: String
+    let detail: String
+    let postBedtimeSteps: Int
+}
+
+struct SleepSummaryInsight: Sendable {
+    let title: String
+    let message: String
+    let durationTag: String
+    let qualityTag: String
+}
+
+enum SleepEngine {
+    static let minMs: Int64 = 60_000
+    static let sleepLatencyMin: Int = 15
+
+    static func scheduledWindowMillis(
+        wakeDateIso: String,
+        bedHour: Int,
+        bedMinute: Int,
+        wakeHour: Int,
+        wakeMinute: Int
+    ) -> (Int64, Int64) {
+        let cal = Calendar.current
+        let wakeDate = IronLogFormat.isoFormatter.date(from: wakeDateIso) ?? Date()
+        let bH = min(max(bedHour, 0), 23)
+        let bM = min(max(bedMinute, 0), 59)
+        let wH = min(max(wakeHour, 0), 23)
+        let wM = min(max(wakeMinute, 0), 59)
+
+        var wakeComps = cal.dateComponents([.year, .month, .day], from: wakeDate)
+        wakeComps.hour = wH
+        wakeComps.minute = wM
+        let wakeDt = cal.date(from: wakeComps) ?? wakeDate
+
+        let bedBaseDate: Date
+        if bH > wH || (bH == wH && bM >= wM) {
+            bedBaseDate = cal.date(byAdding: .day, value: -1, to: wakeDate) ?? wakeDate
+        } else {
+            bedBaseDate = wakeDate
+        }
+        var bedComps = cal.dateComponents([.year, .month, .day], from: bedBaseDate)
+        bedComps.hour = bH
+        bedComps.minute = bM
+        let bedDt = cal.date(from: bedComps) ?? bedBaseDate
+
+        return (Int64(bedDt.timeIntervalSince1970 * 1000), Int64(wakeDt.timeIntervalSince1970 * 1000))
+    }
+
+    static func currentNightWakeDateIso(nowMillis: Int64 = Int64(Date().timeIntervalSince1970 * 1000), bedHour: Int = 23) -> String {
+        let now = Date(timeIntervalSince1970: TimeInterval(nowMillis) / 1000.0)
+        let hour = Calendar.current.component(.hour, from: now)
+        let cutoff = max(bedHour - 3, 16)
+        if hour >= cutoff {
+            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+            return IronLogFormat.isoFormatter.string(from: tomorrow)
+        }
+        return IronLogFormat.isoFormatter.string(from: now)
+    }
+
+    static func evaluateLiveBedtimeStatus(
+        nowMillis: Int64,
+        scheduledBedtimeMillis: Int64,
+        signals: [NightActivitySignal]
+    ) -> LiveBedtimeEvaluation {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "hh:mm a"
+        func f(_ ms: Int64) -> String { fmt.string(from: Date(timeIntervalSince1970: TimeInterval(ms) / 1000.0)) }
+
+        if nowMillis < scheduledBedtimeMillis {
+            return LiveBedtimeEvaluation(
+                state: .beforeBedtime,
+                headline: "Before Bedtime (\(f(scheduledBedtimeMillis)))",
+                detail: "Overnight step & motion check starts at your target bedtime.",
+                postBedtimeSteps: 0
+            )
+        }
+
+        let post = signals.filter { $0.timestampMillis >= scheduledBedtimeMillis && $0.timestampMillis <= nowMillis }.sorted { $0.timestampMillis < $1.timestampMillis }
+        let postSteps = post.reduce(0) { $0 + max(0, $1.stepDelta) }
+        if let stepEv = post.last(where: { $0.stepDelta >= 5 }), (nowMillis - stepEv.timestampMillis) <= 25 * minMs {
+            return LiveBedtimeEvaluation(
+                state: .notAsleepYetSteps,
+                headline: "Not Asleep Yet — Steps Detected",
+                detail: "\(postSteps) steps detected after bedtime (last at \(f(stepEv.timestampMillis))). Sleep onset waits until you settle.",
+                postBedtimeSteps: postSteps
+            )
+        }
+        if let scrEv = post.last(where: { $0.screenActive || $0.unlocked }), (nowMillis - scrEv.timestampMillis) <= 18 * minMs {
+            return LiveBedtimeEvaluation(
+                state: .notAsleepYetScreen,
+                headline: "Not Asleep Yet — Motion/Phone Active",
+                detail: "Movement or phone activity detected at \(f(scrEv.timestampMillis)) after bedtime.",
+                postBedtimeSteps: postSteps
+            )
+        }
+        let lastAny = post.last(where: { $0.stepDelta >= 5 || $0.screenActive || $0.unlocked })
+        let settled = (lastAny?.timestampMillis ?? scheduledBedtimeMillis) + Int64(sleepLatencyMin) * minMs
+        return LiveBedtimeEvaluation(
+            state: .asleepEstimated,
+            headline: "Settled Since \(f(min(settled, nowMillis)))",
+            detail: lastAny != nil ? "\(postSteps) post-bedtime steps before settling." : "Quiet overnight stillness since bedtime.",
+            postBedtimeSteps: postSteps
+        )
+    }
+
+    static func analyzeOvernightSignals(
+        wakeDateIso: String,
+        scheduledBedtimeMillis: Int64,
+        scheduledWakeMillis: Int64,
+        sleepGoalMinutes: Int,
+        signals: [NightActivitySignal],
+        recentSessions: [SleepSession] = []
+    ) -> SleepSession {
+        let windowStart = scheduledBedtimeMillis - 90 * minMs
+        let windowEnd = scheduledWakeMillis + 240 * minMs
+        let active = signals.filter { $0.timestampMillis >= windowStart && $0.timestampMillis <= windowEnd && ($0.stepDelta >= 5 || $0.screenActive || $0.unlocked) }.sorted { $0.timestampMillis < $1.timestampMillis }
+
+        if active.isEmpty {
+            let sleepStart = scheduledBedtimeMillis + Int64(sleepLatencyMin) * minMs
+            let wake = max(scheduledWakeMillis, sleepStart + 60 * minMs)
+            return buildSessionFromTimes(
+                dateIso: wakeDateIso,
+                inBedAtMillis: scheduledBedtimeMillis,
+                sleepStartMillis: sleepStart,
+                wakeTimeMillis: wake,
+                awakeGaps: [],
+                pickupCount: 0,
+                postBedtimeSteps: 0,
+                midNightSteps: 0,
+                sleepGoalMinutes: sleepGoalMinutes,
+                scheduledBedtimeMillis: scheduledBedtimeMillis,
+                scheduledWakeMillis: scheduledWakeMillis,
+                recentSessions: recentSessions,
+                detectionStatus: "Auto-Estimated (Quiet iPhone)",
+                source: "PhoneSensors",
+                notes: "iPhone stayed completely still overnight. Confirm or adjust if needed."
+            )
+        }
+
+        let early = active.filter { $0.timestampMillis < scheduledBedtimeMillis }
+        let inBedAt = early.last.map { $0.timestampMillis + 2 * minMs } ?? scheduledBedtimeMillis
+        let candidates = active.filter { $0.timestampMillis >= scheduledBedtimeMillis - 60 * minMs }
+        let preLimit = scheduledBedtimeMillis + 240 * minMs
+
+        var sleepStart: Int64?
+        var postSteps = 0
+        var delayedBySteps = false
+        var delayedByScreen = false
+
+        if let first = candidates.first, first.timestampMillis - scheduledBedtimeMillis >= 60 * minMs {
+            sleepStart = scheduledBedtimeMillis + Int64(sleepLatencyMin) * minMs
+        } else {
+            var cursor = scheduledBedtimeMillis
+            for ev in candidates {
+                if ev.timestampMillis > preLimit { break }
+                if ev.timestampMillis - cursor >= 45 * minMs && cursor > scheduledBedtimeMillis {
+                    sleepStart = cursor + Int64(sleepLatencyMin) * minMs
+                    break
+                }
+                if ev.timestampMillis >= scheduledBedtimeMillis {
+                    if ev.stepDelta >= 5 { postSteps += ev.stepDelta; delayedBySteps = true }
+                    if ev.screenActive || ev.unlocked { delayedByScreen = true }
+                }
+                cursor = ev.timestampMillis
+            }
+            if sleepStart == nil {
+                let pre = candidates.filter { $0.timestampMillis <= preLimit }
+                if let lastPre = pre.last {
+                    let nextAfter = candidates.first(where: { $0.timestampMillis > preLimit })?.timestampMillis ?? scheduledWakeMillis
+                    if nextAfter - lastPre.timestampMillis >= 60 * minMs {
+                        sleepStart = lastPre.timestampMillis + Int64(sleepLatencyMin) * minMs
+                    }
+                }
+            }
+        }
+
+        guard let onset = sleepStart, onset < scheduledWakeMillis - 30 * minMs else {
+            let allSteps = active.filter { $0.timestampMillis >= scheduledBedtimeMillis }.reduce(0) { $0 + $1.stepDelta }
+            return SleepSession(
+                dateIso: wakeDateIso,
+                inBedAtMillis: inBedAt,
+                sleepStartMillis: scheduledBedtimeMillis,
+                wakeTimeMillis: scheduledBedtimeMillis,
+                totalSleepMinutes: 0,
+                awakeMinutes: Int(max(0, (scheduledWakeMillis - scheduledBedtimeMillis) / minMs)),
+                deepMinutes: 0, coreMinutes: 0, remMinutes: 0,
+                sleepScore: 0, qualityPercent: 0,
+                pickupCount: active.filter { $0.screenActive || $0.unlocked }.count,
+                postBedtimeSteps: allSteps,
+                midNightSteps: 0,
+                detectionStatus: "All-Nighter (Active Overnight)",
+                source: "PhoneSensors",
+                segmentsJson: "[]",
+                notes: "Continuous steps or motion detected overnight (\(allSteps) steps)."
+            )
+        }
+
+        let postOnset = candidates.filter { $0.timestampMillis > onset }
+        let morningThreshold = max(onset + 120 * minMs, min(scheduledWakeMillis - 90 * minMs, onset + 210 * minMs))
+        var wakeTime = scheduledWakeMillis
+        var midEvents: [NightActivitySignal] = []
+
+        for (idx, ev) in postOnset.enumerated() {
+            if ev.timestampMillis >= morningThreshold {
+                let nextEv = idx + 1 < postOnset.count ? postOnset[idx + 1] : nil
+                let quietUntilNext = (nextEv?.timestampMillis ?? (ev.timestampMillis + 30 * minMs)) - ev.timestampMillis
+                let isSnooze = ev.stepDelta < 10 && nextEv != nil && quietUntilNext >= 20 * minMs && ev.timestampMillis < scheduledWakeMillis - 5 * minMs
+                if isSnooze {
+                    midEvents.append(ev)
+                    continue
+                }
+                if ev.stepDelta >= 10 || ev.unlocked || ev.screenActive {
+                    wakeTime = ev.timestampMillis
+                    break
+                }
+            } else {
+                midEvents.append(ev)
+            }
+        }
+        if wakeTime <= onset + 60 * minMs {
+            wakeTime = max(scheduledWakeMillis, onset + 60 * minMs)
+        }
+
+        var gaps: [(Int, Int)] = []
+        var midSteps = 0
+        var pickups = 0
+        if let firstMid = midEvents.first {
+            var cStart = firstMid.timestampMillis
+            var cEnd = cStart
+            var cSteps = firstMid.stepDelta
+            var cPick = (firstMid.screenActive || firstMid.unlocked) ? 1 : 0
+            for ev in midEvents.dropFirst() {
+                if ev.timestampMillis - cEnd <= 15 * minMs {
+                    cEnd = ev.timestampMillis
+                    cSteps += ev.stepDelta
+                    if ev.screenActive || ev.unlocked { cPick += 1 }
+                } else {
+                    let dur = min(180, max(3, Int((cEnd - cStart) / minMs) + (cSteps >= 20 ? 6 : 4)))
+                    let off = max(1, Int((cStart - onset) / minMs))
+                    gaps.append((off, dur))
+                    midSteps += cSteps
+                    pickups += max(1, cPick)
+                    cStart = ev.timestampMillis; cEnd = ev.timestampMillis; cSteps = ev.stepDelta
+                    cPick = (ev.screenActive || ev.unlocked) ? 1 : 0
+                }
+            }
+            let dur = min(180, max(3, Int((cEnd - cStart) / minMs) + (cSteps >= 20 ? 6 : 4)))
+            let off = max(1, Int((cStart - onset) / minMs))
+            gaps.append((off, dur))
+            midSteps += cSteps
+            pickups += max(1, cPick)
+        }
+
+        let status = (delayedBySteps && postSteps >= 5) ? "Delayed by Steps" :
+            (delayedByScreen ? "Delayed by Motion" : (midSteps > 0 || pickups > 0 ? "Auto-Detected (With Pickups)" : "Auto-Detected"))
+
+        var notes: [String] = []
+        if postSteps > 0 { notes.append("\(postSteps) steps after bedtime pushed onset") }
+        if midSteps > 0 { notes.append("\(midSteps) mid-night steps (\(pickups) wakeups)") }
+
+        return buildSessionFromTimes(
+            dateIso: wakeDateIso,
+            inBedAtMillis: inBedAt,
+            sleepStartMillis: onset,
+            wakeTimeMillis: wakeTime,
+            awakeGaps: gaps,
+            pickupCount: pickups,
+            postBedtimeSteps: postSteps,
+            midNightSteps: midSteps,
+            sleepGoalMinutes: sleepGoalMinutes,
+            scheduledBedtimeMillis: scheduledBedtimeMillis,
+            scheduledWakeMillis: scheduledWakeMillis,
+            recentSessions: recentSessions,
+            detectionStatus: status,
+            source: "PhoneSensors",
+            notes: notes.joined(separator: " • ")
+        )
+    }
+
+    static func buildSessionFromTimes(
+        dateIso: String,
+        inBedAtMillis: Int64,
+        sleepStartMillis: Int64,
+        wakeTimeMillis: Int64,
+        awakeGaps: [(Int, Int)] = [],
+        pickupCount: Int = 0,
+        postBedtimeSteps: Int = 0,
+        midNightSteps: Int = 0,
+        sleepGoalMinutes: Int = 480,
+        scheduledBedtimeMillis: Int64? = nil,
+        scheduledWakeMillis: Int64? = nil,
+        recentSessions: [SleepSession] = [],
+        detectionStatus: String = "Manual",
+        source: String = "Manual",
+        notes: String = "",
+        existingId: String? = nil
+    ) -> SleepSession {
+        let safeInBed = min(inBedAtMillis, sleepStartMillis)
+        let spanMin = max(0, Int((wakeTimeMillis - sleepStartMillis) / minMs))
+        let latencyMin = max(0, Int((sleepStartMillis - safeInBed) / minMs))
+        let cleaned = awakeGaps.filter { $0.0 > 0 && $0.0 < spanMin && $0.1 > 0 }.sorted { $0.0 < $1.0 }
+        let midAwake = min(spanMin, cleaned.reduce(0) { $0 + $1.1 })
+        let totalSleep = max(0, spanMin - midAwake)
+        let totalAwake = latencyMin + midAwake
+
+        let segs = buildTimelineSegments(spanMinutes: spanMin, awakeGaps: cleaned)
+        let deep = segs.filter { $0.type == .deep }.reduce(0) { $0 + $1.durationMin }
+        let core = segs.filter { $0.type == .core }.reduce(0) { $0 + $1.durationMin }
+        let rem = segs.filter { $0.type == .rem }.reduce(0) { $0 + $1.durationMin }
+
+        let inBedTotal = max(1, Int((wakeTimeMillis - safeInBed) / minMs))
+        let eff = min(100.0, max(0.0, (Double(totalSleep) / Double(inBedTotal)) * 100.0))
+        let pickPen = min(20.0, Double(pickupCount) * 3.5)
+        let stepPen = min(10.0, Double(midNightSteps) / 25.0)
+        let quality = min(100, max(0, Int((eff - pickPen - stepPen).rounded())))
+
+        let goal = min(660, max(300, sleepGoalMinutes))
+        let durRatio: Double = totalSleep <= goal
+            ? min(1.0, max(0.0, Double(totalSleep) / Double(goal)))
+            : max(0.75, 1.0 - Double(totalSleep - goal) / 360.0)
+        let durPts = durRatio * 45.0
+
+        var consPts = 20.0
+        if let sb = scheduledBedtimeMillis, let sw = scheduledWakeMillis {
+            let bDiff = Double(abs(sleepStartMillis - sb)) / Double(minMs)
+            let wDiff = Double(abs(wakeTimeMillis - sw)) / Double(minMs)
+            let avgD = (bDiff + wDiff) / 2.0
+            let pen = min(1.0, max(0.0, (avgD - 15.0) / 120.0))
+            consPts = 25.0 * (1.0 - pen)
+        } else if !recentSessions.isEmpty {
+            consPts = 22.0
+        }
+        let restPts = (Double(quality) / 100.0) * 30.0
+        let score = totalSleep < 30 ? 0 : min(100, max(0, Int((durPts + consPts + restPts).rounded())))
+
+        return SleepSession(
+            id: existingId ?? UUID().uuidString,
+            dateIso: dateIso,
+            inBedAtMillis: safeInBed,
+            sleepStartMillis: sleepStartMillis,
+            wakeTimeMillis: wakeTimeMillis,
+            totalSleepMinutes: totalSleep,
+            awakeMinutes: totalAwake,
+            deepMinutes: deep,
+            coreMinutes: core,
+            remMinutes: rem,
+            sleepScore: score,
+            qualityPercent: quality,
+            pickupCount: pickupCount,
+            postBedtimeSteps: postBedtimeSteps,
+            midNightSteps: midNightSteps,
+            detectionStatus: detectionStatus,
+            source: source,
+            segmentsJson: encodeSegments(segs),
+            notes: notes
+        )
+    }
+
+    static func buildTimelineSegments(spanMinutes: Int, awakeGaps: [(Int, Int)]) -> [SleepSegment] {
+        guard spanMinutes > 0 else { return [] }
+        var result: [SleepSegment] = []
+        var cursor = 0
+
+        func addRun(_ start: Int, _ len: Int) {
+            var pos = start
+            var remLen = len
+            while remLen > 0 {
+                let prog = Double(pos) / Double(max(1, spanMinutes))
+                let cyc = min(remLen, 90)
+                if cyc < 18 {
+                    result.append(SleepSegment(type: .core, startOffsetMin: pos, durationMin: cyc))
+                    pos += cyc; remLen -= cyc; continue
+                }
+                let deepShare = prog < 0.35 ? 0.30 : (prog < 0.65 ? 0.16 : 0.08)
+                let remShare = prog < 0.30 ? 0.14 : (prog < 0.65 ? 0.24 : 0.32)
+                let dMin = max(4, Int((Double(cyc) * deepShare).rounded()))
+                let rMin = max(4, Int((Double(cyc) * remShare).rounded()))
+                let cLead = max(4, Int((Double(cyc - dMin - rMin) * 0.6).rounded()))
+                let cTail = max(0, cyc - dMin - rMin - cLead)
+                result.append(SleepSegment(type: .core, startOffsetMin: pos, durationMin: cLead)); pos += cLead
+                result.append(SleepSegment(type: .deep, startOffsetMin: pos, durationMin: dMin)); pos += dMin
+                if cTail > 0 { result.append(SleepSegment(type: .core, startOffsetMin: pos, durationMin: cTail)); pos += cTail }
+                result.append(SleepSegment(type: .rem, startOffsetMin: pos, durationMin: rMin)); pos += rMin
+                remLen -= cyc
+            }
+        }
+
+        for (gStart, gDur) in awakeGaps.sorted(by: { $0.0 < $1.0 }) {
+            let s = min(spanMinutes, max(cursor, gStart))
+            if s > cursor { addRun(cursor, s - cursor) }
+            let d = min(gDur, spanMinutes - s)
+            if d > 0 { result.append(SleepSegment(type: .awake, startOffsetMin: s, durationMin: d)) }
+            cursor = s + d
+        }
+        if cursor < spanMinutes { addRun(cursor, spanMinutes - cursor) }
+        return result
+    }
+
+    static func encodeSegments(_ segments: [SleepSegment]) -> String {
+        (try? JSONEncoder().encode(segments)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+    }
+
+    static func decodeSegments(_ json: String) -> [SleepSegment] {
+        guard let data = json.data(using: .utf8),
+              let arr = try? JSONDecoder().decode([SleepSegment].self, from: data) else { return [] }
+        return arr.filter { $0.durationMin > 0 }
+    }
+
+    static func getInsight(session: SleepSession, goalMinutes: Int, calorieDeficit: Int = 0) -> SleepSummaryInsight {
+        let durTag = session.totalSleepMinutes >= goalMinutes ? "Optimal" : (session.totalSleepMinutes >= goalMinutes - 60 ? "Normal" : "Low")
+        let qualTag = session.qualityPercent >= 85 ? "Excellent" : (session.qualityPercent >= 70 ? "Good" : (session.qualityPercent >= 50 ? "Fair" : "Low"))
+        let title: String
+        let msg: String
+        if session.totalSleepMinutes == 0 {
+            title = "No Sleep Recorded"
+            msg = "Continuous movement or no sleep window was logged."
+        } else if session.sleepScore >= 85 {
+            title = "You Are Refreshed and Rested"
+            msg = "Congrats on your excellent sleep! Try moderate exercise to stay healthy and sleep even better."
+        } else if session.sleepScore >= 70 {
+            title = "Solid Night of Sleep"
+            msg = session.postBedtimeSteps > 0
+                ? "\(session.postBedtimeSteps) steps after bedtime delayed your sleep onset."
+                : "Good recovery balance. Keep a consistent bedtime tonight."
+        } else if session.sleepScore >= 50 {
+            title = "Light or Short Recovery"
+            msg = calorieDeficit > 400
+                ? "Short sleep with a \(calorieDeficit) kcal deficit increases fatigue. Wind down earlier tonight."
+                : "Try putting your phone down earlier after bedtime."
+        } else {
+            title = "Restless Night"
+            msg = "Short or interrupted sleep (\(session.pickupCount) wakeups). Prioritize rest tonight."
+        }
+        return SleepSummaryInsight(title: title, message: msg, durationTag: durTag, qualityTag: qualTag)
+    }
+
+    static func formatDuration(_ minutes: Int) -> String {
+        let s = max(0, minutes)
+        let h = s / 60
+        let m = s % 60
+        if h > 0 { return "\(h)h \(m)m" }
+        return "\(m)m"
     }
 }

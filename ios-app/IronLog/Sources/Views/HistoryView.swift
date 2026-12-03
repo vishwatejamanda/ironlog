@@ -8,6 +8,7 @@ struct HistoryView: View {
     @Query(sort: \WorkoutSession.createdAt, order: .forward) private var allSessions: [WorkoutSession]
     @Query(sort: \CardioEntry.createdAt, order: .forward) private var allCardio: [CardioEntry]
     @Query(sort: \FoodEntry.createdAt, order: .forward) private var allFood: [FoodEntry]
+    @Query(sort: \SleepSession.createdAt, order: .reverse) private var allSleep: [SleepSession]
     @Query private var allDailySteps: [DailySteps]
     @Query private var profiles: [UserProfile]
 
@@ -16,13 +17,14 @@ struct HistoryView: View {
 
     private var pickedIso: String { IronLogFormat.isoFormatter.string(from: pickedDate) }
     private var loggedDates: Set<String> {
-        Set(allSessions.map(\.dateIso) + allCardio.map(\.dateIso) + allFood.map(\.dateIso))
+        Set(allSessions.map(\.dateIso) + allCardio.map(\.dateIso) + allFood.map(\.dateIso) + allSleep.map(\.dateIso))
     }
 
     var body: some View {
         let pickedSessions = allSessions.filter { $0.dateIso == pickedIso }
         let pickedCardio = allCardio.filter { $0.dateIso == pickedIso }
         let pickedFood = allFood.filter { $0.dateIso == pickedIso }
+        let pickedSleep = allSleep.first(where: { $0.dateIso == pickedIso })
         let pickedSteps = allDailySteps.first(where: { $0.dateIso == pickedIso })?.steps ?? 0
         let pickedSummary = CalorieCalculator.buildDailySummary(
             dateIso: pickedIso,
@@ -92,7 +94,8 @@ struct HistoryView: View {
                         sessionsForDate: pickedSessions,
                         cardioForDate: pickedCardio,
                         foodForDate: pickedFood,
-                        dailySteps: pickedSteps
+                        dailySteps: pickedSteps,
+                        sleepForDate: pickedSleep
                     )
                     VStack(alignment: .leading, spacing: 8) {
                         Label("DAY SUMMARY (MORNING TO NIGHT)", systemImage: "doc.text")
@@ -112,11 +115,23 @@ struct HistoryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .ironCard(borderColor: IronLogTheme.accentPrimary.opacity(0.45))
 
-                    if pickedSessions.isEmpty && pickedCardio.isEmpty && pickedFood.isEmpty && pickedSteps == 0 {
-                        Text("No workouts, cardio, steps, or food recorded on this date.")
+                    if pickedSessions.isEmpty && pickedCardio.isEmpty && pickedFood.isEmpty && pickedSteps == 0 && pickedSleep == nil {
+                        Text("No workouts, cardio, steps, sleep, or food recorded on this date.")
                             .font(.subheadline)
                             .foregroundStyle(IronLogTheme.textSecondary)
                     } else {
+                        if let sl = pickedSleep {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Sleep • \(SleepEngine.formatDuration(sl.totalSleepMinutes)) • Score \(sl.sleepScore) (\(sl.qualityPercent)%)")
+                                    .font(.headline)
+                                    .foregroundStyle(Color(hex: 0xF472B6))
+                                Text("Deep \(SleepEngine.formatDuration(sl.deepMinutes)) · Core \(SleepEngine.formatDuration(sl.coreMinutes)) · REM \(SleepEngine.formatDuration(sl.remMinutes)) · \(sl.pickupCount) wakeups")
+                                    .font(.subheadline)
+                                    .foregroundStyle(IronLogTheme.textPrimary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .ironCard(borderColor: Color(hex: 0x9333EA).opacity(0.5))
+                        }
                         if !pickedFood.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Food Intake • \(pickedSummary.totalFoodIntake) kcal")

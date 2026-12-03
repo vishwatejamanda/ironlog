@@ -74,9 +74,11 @@ class StepTracker(
                     .putString(KEY_LAST_DATE, todayIso)
                     .putFloat(KEY_LAST_TOTAL, totalSinceBoot)
                     .apply()
+                SleepMonitor.recordStepFromTracker(appContext, delta, totalSinceBoot)
                 onStepsDelta(todayIso, delta)
             }
         } else if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+            SleepMonitor.recordStepFromTracker(appContext, 1, -1f)
             onStepsDelta(todayIso, 1)
         }
     }

@@ -11,11 +11,13 @@ object BackupManager {
         profile: UserProfileEntity? = null,
         dailySteps: List<DailyStepsEntity> = emptyList(),
         exerciseLinks: List<ExerciseLinkEntity> = emptyList(),
-        foodEntries: List<FoodEntryEntity> = emptyList()
+        foodEntries: List<FoodEntryEntity> = emptyList(),
+        sleepSessions: List<SleepSessionEntity> = emptyList(),
+        sleepEvents: List<SleepMovementEventEntity> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("app", "IronLog")
-        root.put("version", 4)
+        root.put("version", 5)
         root.put("exportedAt", System.currentTimeMillis())
 
         val sessionsArr = JSONArray()
@@ -107,6 +109,11 @@ object BackupManager {
                 put("snackPlan", profile.snackPlan)
                 put("dinnerPlan", profile.dinnerPlan)
                 put("dietNotes", profile.dietNotes)
+                put("targetBedtimeHour", profile.targetBedtimeHour)
+                put("targetBedtimeMinute", profile.targetBedtimeMinute)
+                put("targetWakeHour", profile.targetWakeHour)
+                put("targetWakeMinute", profile.targetWakeMinute)
+                put("sleepGoalMinutes", profile.sleepGoalMinutes)
             })
         }
 
@@ -150,6 +157,46 @@ object BackupManager {
             })
         }
         root.put("foodEntries", foodArr)
+
+        val sleepArr = JSONArray()
+        sleepSessions.forEach { sl ->
+            sleepArr.put(JSONObject().apply {
+                put("id", sl.id)
+                put("dateIso", sl.dateIso)
+                put("inBedAtMillis", sl.inBedAtMillis)
+                put("sleepStartMillis", sl.sleepStartMillis)
+                put("wakeTimeMillis", sl.wakeTimeMillis)
+                put("totalSleepMinutes", sl.totalSleepMinutes)
+                put("awakeMinutes", sl.awakeMinutes)
+                put("deepMinutes", sl.deepMinutes)
+                put("coreMinutes", sl.coreMinutes)
+                put("remMinutes", sl.remMinutes)
+                put("sleepScore", sl.sleepScore)
+                put("qualityPercent", sl.qualityPercent)
+                put("pickupCount", sl.pickupCount)
+                put("postBedtimeSteps", sl.postBedtimeSteps)
+                put("midNightSteps", sl.midNightSteps)
+                put("detectionStatus", sl.detectionStatus)
+                put("source", sl.source)
+                put("segmentsJson", sl.segmentsJson)
+                put("notes", sl.notes)
+                put("createdAt", sl.createdAt)
+            })
+        }
+        root.put("sleepSessions", sleepArr)
+
+        val sleepEvtArr = JSONArray()
+        sleepEvents.forEach { ev ->
+            sleepEvtArr.put(JSONObject().apply {
+                put("id", ev.id)
+                put("nightDateIso", ev.nightDateIso)
+                put("timestampMillis", ev.timestampMillis)
+                put("eventType", ev.eventType)
+                put("stepDelta", ev.stepDelta)
+                put("description", ev.description)
+            })
+        }
+        root.put("sleepMovementEvents", sleepEvtArr)
 
         return root.toString(2)
     }
@@ -252,7 +299,12 @@ object BackupManager {
                     lunchPlan = pObj.optString("lunchPlan", ""),
                     snackPlan = pObj.optString("snackPlan", ""),
                     dinnerPlan = pObj.optString("dinnerPlan", ""),
-                    dietNotes = pObj.optString("dietNotes", "")
+                    dietNotes = pObj.optString("dietNotes", ""),
+                    targetBedtimeHour = pObj.optInt("targetBedtimeHour", 23),
+                    targetBedtimeMinute = pObj.optInt("targetBedtimeMinute", 0),
+                    targetWakeHour = pObj.optInt("targetWakeHour", 7),
+                    targetWakeMinute = pObj.optInt("targetWakeMinute", 0),
+                    sleepGoalMinutes = pObj.optInt("sleepGoalMinutes", 480)
                 )
             )
         }
@@ -297,6 +349,48 @@ object BackupManager {
                     fatG = fObj.optDouble("fatG", 0.0),
                     notes = fObj.optString("notes", ""),
                     createdAt = fObj.optLong("createdAt", System.currentTimeMillis())
+                )
+            )
+        }
+        val sleepArr = root.optJSONArray("sleepSessions") ?: JSONArray()
+        for (i in 0 until sleepArr.length()) {
+            val slObj = sleepArr.getJSONObject(i)
+            dao.insertSleepSession(
+                SleepSessionEntity(
+                    id = slObj.getString("id"),
+                    dateIso = slObj.getString("dateIso"),
+                    inBedAtMillis = slObj.optLong("inBedAtMillis", 0L),
+                    sleepStartMillis = slObj.optLong("sleepStartMillis", 0L),
+                    wakeTimeMillis = slObj.optLong("wakeTimeMillis", 0L),
+                    totalSleepMinutes = slObj.optInt("totalSleepMinutes", 0),
+                    awakeMinutes = slObj.optInt("awakeMinutes", 0),
+                    deepMinutes = slObj.optInt("deepMinutes", 0),
+                    coreMinutes = slObj.optInt("coreMinutes", 0),
+                    remMinutes = slObj.optInt("remMinutes", 0),
+                    sleepScore = slObj.optInt("sleepScore", 0),
+                    qualityPercent = slObj.optInt("qualityPercent", 0),
+                    pickupCount = slObj.optInt("pickupCount", 0),
+                    postBedtimeSteps = slObj.optInt("postBedtimeSteps", 0),
+                    midNightSteps = slObj.optInt("midNightSteps", 0),
+                    detectionStatus = slObj.optString("detectionStatus", "Manual"),
+                    source = slObj.optString("source", "Manual"),
+                    segmentsJson = slObj.optString("segmentsJson", "[]"),
+                    notes = slObj.optString("notes", ""),
+                    createdAt = slObj.optLong("createdAt", System.currentTimeMillis())
+                )
+            )
+        }
+        val sleepEvtArr = root.optJSONArray("sleepMovementEvents") ?: JSONArray()
+        for (i in 0 until sleepEvtArr.length()) {
+            val evObj = sleepEvtArr.getJSONObject(i)
+            dao.insertSleepEvent(
+                SleepMovementEventEntity(
+                    id = evObj.getString("id"),
+                    nightDateIso = evObj.getString("nightDateIso"),
+                    timestampMillis = evObj.optLong("timestampMillis", 0L),
+                    eventType = evObj.optString("eventType", "POST_BEDTIME_STEPS"),
+                    stepDelta = evObj.optInt("stepDelta", 0),
+                    description = evObj.optString("description", "")
                 )
             )
         }

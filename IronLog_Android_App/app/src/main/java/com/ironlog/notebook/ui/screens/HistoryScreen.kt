@@ -35,15 +35,17 @@ fun HistoryScreen(
     val allCardio by vm.allCardio.collectAsState()
     val allFood by vm.allFood.collectAsState()
     val allDailySteps by vm.allDailySteps.collectAsState()
+    val allSleep by vm.allSleepSessions.collectAsState()
     val userProfile by vm.userProfile.collectAsState()
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var pickedDate by remember { mutableStateOf(LocalDate.now()) }
 
-    val datesWithWorkouts = remember(allSessions, allCardio, allFood, allDailySteps) {
+    val datesWithWorkouts = remember(allSessions, allCardio, allFood, allDailySteps, allSleep) {
         allSessions.map { it.session.dateIso }.toSet() +
             allCardio.map { it.dateIso }.toSet() +
             allFood.map { it.dateIso }.toSet() +
-            allDailySteps.filter { it.steps > 0 }.map { it.dateIso }.toSet()
+            allDailySteps.filter { it.steps > 0 }.map { it.dateIso }.toSet() +
+            allSleep.map { it.dateIso }.toSet()
     }
 
     val pickedIso = pickedDate.toString()
@@ -63,6 +65,10 @@ fun HistoryScreen(
         allDailySteps.firstOrNull { it.dateIso == pickedIso }?.steps ?: 0
     }
 
+    val pickedSleep = remember(allSleep, pickedIso) {
+        allSleep.firstOrNull { it.dateIso == pickedIso }
+    }
+
     val pickedSummary = remember(pickedIso, userProfile, pickedSessions, pickedCardio, pickedSteps, pickedFood) {
         CalorieCalculator.buildDailySummary(
             dateIso = pickedIso,
@@ -74,13 +80,14 @@ fun HistoryScreen(
         )
     }
 
-    val pickedStory = remember(pickedSummary, pickedSessions, pickedCardio, pickedFood, pickedSteps) {
+    val pickedStory = remember(pickedSummary, pickedSessions, pickedCardio, pickedFood, pickedSteps, pickedSleep) {
         CalorieCalculator.buildDayStory(
             summary = pickedSummary,
             sessionsForDate = pickedSessions,
             cardioForDate = pickedCardio,
             foodForDate = pickedFood,
-            dailySteps = pickedSteps
+            dailySteps = pickedSteps,
+            sleepForDate = pickedSleep
         )
     }
 
@@ -277,11 +284,41 @@ fun HistoryScreen(
                 }
             }
 
-            if (pickedSessions.isEmpty() && pickedCardio.isEmpty() && pickedFood.isEmpty() && pickedSteps == 0) {
+            if (pickedSessions.isEmpty() && pickedCardio.isEmpty() && pickedFood.isEmpty() && pickedSteps == 0 && pickedSleep == null) {
                 item {
-                    Text("No workouts, cardio, steps, or food recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("No workouts, cardio, steps, sleep, or food recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
+                if (pickedSleep != null) {
+                    item {
+                        Surface(
+                            color = SurfaceDark,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF9333EA).copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "Sleep • ${com.ironlog.notebook.data.SleepEngine.formatDuration(pickedSleep.totalSleepMinutes)} • Score ${pickedSleep.sleepScore} (${pickedSleep.qualityPercent}%)",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = androidx.compose.ui.graphics.Color(0xFFF472B6)
+                                )
+                                Text(
+                                    "Deep ${com.ironlog.notebook.data.SleepEngine.formatDuration(pickedSleep.deepMinutes)} · Core ${com.ironlog.notebook.data.SleepEngine.formatDuration(pickedSleep.coreMinutes)} · REM ${com.ironlog.notebook.data.SleepEngine.formatDuration(pickedSleep.remMinutes)} · ${pickedSleep.pickupCount} wakeups",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary
+                                )
+                                if (pickedSleep.postBedtimeSteps > 0) {
+                                    Text(
+                                        "Post-bedtime steps detected: ${pickedSleep.postBedtimeSteps}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = AccentOchre
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 if (pickedFood.isNotEmpty()) {
                     item {
                         Surface(

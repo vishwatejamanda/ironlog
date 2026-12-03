@@ -325,6 +325,163 @@ final class IronLogViewModel {
         return ok
     }
 
+    func saveSleepSchedule(bedHour: Int, bedMinute: Int, wakeHour: Int, wakeMinute: Int, goalMinutes: Int, context: ModelContext) {
+        let profile = fetchOrCreateProfile(context: context)
+        profile.targetBedtimeHour = min(max(bedHour, 0), 23)
+        profile.targetBedtimeMinute = min(max(bedMinute, 0), 59)
+        profile.targetWakeHour = min(max(wakeHour, 0), 23)
+        profile.targetWakeMinute = min(max(wakeMinute, 0), 59)
+        profile.sleepGoalMinutes = min(max(goalMinutes, 240), 720)
+        profile.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        try? context.save()
+    }
+
+    func saveSleepSession(
+        dateIso: String,
+        inBedAtMillis: Int64,
+        sleepStartMillis: Int64,
+        wakeTimeMillis: Int64,
+        pickupCount: Int,
+        awakeExtraMinutes: Int,
+        postBedtimeSteps: Int,
+        midNightSteps: Int,
+        status: String,
+        source: String,
+        notes: String,
+        existingId: String? = nil,
+        context: ModelContext
+    ) {
+        let profile = fetchOrCreateProfile(context: context)
+        let (sb, sw) = SleepEngine.scheduledWindowMillis(
+            wakeDateIso: dateIso,
+            bedHour: profile.targetBedtimeHour,
+            bedMinute: profile.targetBedtimeMinute,
+            wakeHour: profile.targetWakeHour,
+            wakeMinute: profile.targetWakeMinute
+        )
+        let spanMin = max(0, Int((wakeTimeMillis - sleepStartMillis) / 60_000))
+        var gaps: [(Int, Int)] = []
+        if awakeExtraMinutes > 0 && spanMin > 30 {
+            let count = max(1, pickupCount)
+            let perGap = max(2, awakeExtraMinutes / count)
+            for idx in 1...count {
+                let offset = max(5, min(max(5, spanMin - perGap), (spanMin * idx) / (count + 1)))
+                gaps.append((offset, perGap))
+            }
+        }
+        let recent = (try? context.fetch(FetchDescriptor<SleepSession>())) ?? []
+        let built = SleepEngine.buildSessionFromTimes(
+            dateIso: dateIso,
+            inBedAtMillis: inBedAtMillis,
+            sleepStartMillis: sleepStartMillis,
+            wakeTimeMillis: wakeTimeMillis,
+            awakeGaps: gaps,
+            pickupCount: pickupCount,
+            postBedtimeSteps: postBedtimeSteps,
+            midNightSteps: midNightSteps,
+            sleepGoalMinutes: profile.sleepGoalMinutes,
+            scheduledBedtimeMillis: sb,
+            scheduledWakeMillis: sw,
+            recentSessions: recent,
+            detectionStatus: status,
+            source: source,
+            notes: notes,
+            existingId: existingId
+        )
+        if let eid = existingId, let existing = recent.first(where: { $0.id == eid }) {
+            existing.inBedAtMillis = built.inBedAtMillis
+            existing.sleepStartMillis = built.sleepStartMillis
+            existing.wakeTimeMillis = built.wakeTimeMillis
+            existing.totalSleepMinutes = built.totalSleepMinutes
+            existing.awakeMinutes = built.awakeMinutes
+            existing.deepMinutes = built.deepMinutes
+            existing.coreMinutes = built.coreMinutes
+            existing.remMinutes = built.remMinutes
+            existing.sleepScore = built.sleepScore
+            existing.qualityPercent = built.qualityPercent
+            existing.pickupCount = built.pickupCount
+            existing.postBedtimeSteps = built.postBedtimeSteps
+            existing.midNightSteps = built.midNightSteps
+            existing.detectionStatus = built.detectionStatus
+            existing.source = built.source
+            existing.segmentsJson = built.segmentsJson
+            existing.notes = built.notes
+        } else {
+            context.insert(built)
+        }
+        try? context.save()
+    }
+
+    func confirmSleepSession(_ session: SleepSession, context: ModelContext) {
+        session.detectionStatus = "Confirmed"
+        try? context.save()
+    }
+
+    func deleteSleepSession(_ session: SleepSession, context: ModelContext) {
+        context.delete(session)
+        try? context.save()
+    }
+
+    func logPostBedtimeStillAwake(stepDelta: Int = 0, reason: String = "Manual awake check", context: ModelContext) {
+        let profile = fetchOrCreateProfile(context: context)
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let nightIso = SleepEngine.currentNightWakeDateIso(nowMillis: nowMs, bedHour: profile.targetBedtimeHour)
+        let df = DateFormatter(); df.dateFormat = "hh:mm a"
+        let t = df.string(from: Date())
+        context.insert(SleepMovementEvent(
+            nightDateIso: nightIso,
+            timestampMillis: nowMs,
+            eventType: stepDelta > 0 ? "POST_BEDTIME_STEPS" : "POST_BEDTIME_SCREEN",
+            stepDelta: stepDelta,
+            eventDescription: "Not asleep yet (\(reason)) at \(t)"
+        ))
+        try? context.save()
+    }
+
+    func refreshOvernightSleepCheck(context: ModelContext) async -> SleepSession? {
+        let profile = fetchOrCreateProfile(context: context)
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let nightIso = SleepEngine.currentNightWakeDateIso(nowMillis: nowMs, bedHour: profile.targetBedtimeHour)
+        let (sb, sw) = SleepEngine.scheduledWindowMillis(
+            wakeDateIso: nightIso,
+            bedHour: profile.targetBedtimeHour,
+            bedMinute: profile.targetBedtimeMinute,
+            wakeHour: profile.targetWakeHour,
+            wakeMinute: profile.targetWakeMinute
+        )
+        let winStart = Date(timeIntervalSince1970: TimeInterval(sb - 90 * 60_000) / 1000.0)
+        let winEnd = Date(timeIntervalSince1970: TimeInterval(min(nowMs, sw + 180 * 60_000)) / 1000.0)
+        let hwSignals = await stepTracker.fetchOvernightMotionSignals(from: winStart, to: winEnd)
+
+        let existingEvents = ((try? context.fetch(FetchDescriptor<SleepMovementEvent>())) ?? []).filter { $0.nightDateIso == nightIso }
+        let manualSignals = existingEvents.map {
+            NightActivitySignal(timestampMillis: $0.timestampMillis, stepDelta: $0.stepDelta, screenActive: $0.eventType.contains("SCREEN"), unlocked: true, note: $0.eventDescription)
+        }
+        let allSignals = (hwSignals + manualSignals).sorted { $0.timestampMillis < $1.timestampMillis }
+
+        let allSleep = (try? context.fetch(FetchDescriptor<SleepSession>())) ?? []
+        if let existing = allSleep.first(where: { $0.dateIso == nightIso }),
+           existing.detectionStatus == "Confirmed" || existing.source == "Manual" {
+            return existing
+        }
+        guard nowMs >= sw - 60 * 60_000 else { return nil }
+
+        let analyzed = SleepEngine.analyzeOvernightSignals(
+            wakeDateIso: nightIso,
+            scheduledBedtimeMillis: sb,
+            scheduledWakeMillis: max(sb + 60 * 60_000, min(nowMs, sw + 90 * 60_000)),
+            sleepGoalMinutes: profile.sleepGoalMinutes,
+            signals: allSignals,
+            recentSessions: allSleep
+        )
+        if let existing = allSleep.first(where: { $0.dateIso == nightIso }) {
+            context.delete(existing)
+        }
+        context.insert(analyzed)
+        try? context.save()
+        return analyzed
+    }
+
     func clearAllLocalData(keepDefaultSplit: Bool, context: ModelContext) {
         ((try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []).forEach { context.delete($0) }
         ((try? context.fetch(FetchDescriptor<CardioEntry>())) ?? []).forEach { context.delete($0) }
@@ -333,6 +490,8 @@ final class IronLogViewModel {
         ((try? context.fetch(FetchDescriptor<DailySteps>())) ?? []).forEach { context.delete($0) }
         ((try? context.fetch(FetchDescriptor<ExerciseLink>())) ?? []).forEach { context.delete($0) }
         ((try? context.fetch(FetchDescriptor<FoodEntry>())) ?? []).forEach { context.delete($0) }
+        ((try? context.fetch(FetchDescriptor<SleepSession>())) ?? []).forEach { context.delete($0) }
+        ((try? context.fetch(FetchDescriptor<SleepMovementEvent>())) ?? []).forEach { context.delete($0) }
         try? context.save()
 
         if keepDefaultSplit {

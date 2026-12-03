@@ -19,7 +19,9 @@ final class IronLogTests: XCTestCase {
             UserProfile.self,
             DailySteps.self,
             ExerciseLink.self,
-            FoodEntry.self
+            FoodEntry.self,
+            SleepSession.self,
+            SleepMovementEvent.self
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         container = try ModelContainer(for: schema, configurations: [config])
@@ -190,5 +192,20 @@ final class IronLogTests: XCTestCase {
         )
         XCTAssertTrue(story.contains(where: { $0.phase == "Morning" && $0.text.contains("Idli") }))
         XCTAssertTrue(story.contains(where: { $0.phase == "End of Day" && $0.text.contains("4000 steps") }))
+    }
+
+    func testSleepEngineBuildSessionAndScore() {
+        let startMs: Int64 = 1_700_000_000_000
+        let endMs = startMs + 8 * 3600 * 1000 // 8 hours
+        let result = SleepEngine.buildSession(
+            dateIso: "2026-12-03",
+            bedtimeMillis: startMs,
+            wakeMillis: endMs,
+            signals: [],
+            targetSleepHours: 8.0,
+            source: "Manual"
+        )
+        XCTAssertEqual(result.session.totalDurationMin, 480)
+        XCTAssertGreaterThanOrEqual(result.session.sleepScore, 80)
     }
 }

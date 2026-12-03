@@ -131,6 +131,11 @@ data class UserProfileEntity(
     val snackPlan: String = "",
     val dinnerPlan: String = "",
     val dietNotes: String = "",
+    val targetBedtimeHour: Int = 23,
+    val targetBedtimeMinute: Int = 0,
+    val targetWakeHour: Int = 7,
+    val targetWakeMinute: Int = 0,
+    val sleepGoalMinutes: Int = 480,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -165,4 +170,38 @@ data class FoodEntryEntity(
     val fatG: Double = 0.0,
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "sleep_sessions", indices = [Index("dateIso")])
+data class SleepSessionEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val dateIso: String, // Wake-up date YYYY-MM-DD
+    val inBedAtMillis: Long,
+    val sleepStartMillis: Long,
+    val wakeTimeMillis: Long,
+    val totalSleepMinutes: Int,
+    val awakeMinutes: Int = 0,
+    val deepMinutes: Int = 0,
+    val coreMinutes: Int = 0,
+    val remMinutes: Int = 0,
+    val sleepScore: Int = 0,
+    val qualityPercent: Int = 0,
+    val pickupCount: Int = 0,
+    val postBedtimeSteps: Int = 0,
+    val midNightSteps: Int = 0,
+    val detectionStatus: String = "Manual", // Confirmed, Auto-Detected, Delayed by Steps, Delayed by Screen, All-Nighter, Manual
+    val source: String = "Manual", // PhoneSensors, Manual, HealthSync
+    val segmentsJson: String = "[]",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "sleep_movement_events", indices = [Index("nightDateIso")])
+data class SleepMovementEventEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val nightDateIso: String, // Wake-up date YYYY-MM-DD
+    val timestampMillis: Long,
+    val eventType: String, // POST_BEDTIME_STEPS, POST_BEDTIME_SCREEN, STILLNESS_START, MIDNIGHT_WAKE_STEPS, MIDNIGHT_SCREEN_PICKUP, MORNING_WAKE_STEPS, ALL_NIGHT_ACTIVE
+    val stepDelta: Int = 0,
+    val description: String = ""
 )

@@ -36,6 +36,7 @@ fun ProgressScreen(vm: MainViewModel) {
     val todaySteps by vm.todaySteps.collectAsState()
     val allDailySteps by vm.allDailySteps.collectAsState()
     val allFood by vm.allFood.collectAsState()
+    val allSleep by vm.allSleepSessions.collectAsState()
     val userProfile by vm.userProfile.collectAsState()
 
     val today = remember { LocalDate.now() }
@@ -142,6 +143,26 @@ fun ProgressScreen(vm: MainViewModel) {
         if (totalTrackedSteps > 0) {
             item {
                 StatCard("TOTAL LOGGED STEPS", "$totalTrackedSteps steps (${allDailySteps.size} days)", Modifier.fillMaxWidth())
+            }
+        }
+        item {
+            val latestSleep = allSleep.firstOrNull()
+            val last7Sleep = allSleep.filter {
+                val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
+                d != null && ChronoUnit.DAYS.between(d, today) in 0..6 && it.totalSleepMinutes > 0
+            }
+            val avg7Min = if (last7Sleep.isNotEmpty()) last7Sleep.map { it.totalSleepMinutes }.average().toInt() else 0
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(
+                    "LAST NIGHT SLEEP",
+                    if (latestSleep != null) "${com.ironlog.notebook.data.SleepEngine.formatDuration(latestSleep.totalSleepMinutes)} (Score ${latestSleep.sleepScore})" else "--",
+                    Modifier.weight(1f)
+                )
+                StatCard(
+                    "7-DAY AVG SLEEP",
+                    if (avg7Min > 0) com.ironlog.notebook.data.SleepEngine.formatDuration(avg7Min) else "--",
+                    Modifier.weight(1f)
+                )
             }
         }
 

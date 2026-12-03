@@ -145,6 +145,46 @@ interface WorkoutDao {
     @Delete
     suspend fun deleteFood(entry: FoodEntryEntity)
 
+    // Sleep Sessions & Night Movement Events
+    @Query("SELECT * FROM sleep_sessions ORDER BY dateIso DESC, createdAt DESC")
+    fun observeAllSleepSessions(): Flow<List<SleepSessionEntity>>
+
+    @Query("SELECT * FROM sleep_sessions WHERE dateIso = :dateIso ORDER BY createdAt DESC LIMIT 1")
+    fun observeSleepForDate(dateIso: String): Flow<SleepSessionEntity?>
+
+    @Query("SELECT * FROM sleep_sessions WHERE dateIso = :dateIso ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getSleepForDateOnce(dateIso: String): SleepSessionEntity?
+
+    @Query("SELECT * FROM sleep_sessions ORDER BY dateIso DESC, createdAt DESC")
+    suspend fun getAllSleepOnce(): List<SleepSessionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSleepSession(entry: SleepSessionEntity)
+
+    @Update
+    suspend fun updateSleepSession(entry: SleepSessionEntity)
+
+    @Delete
+    suspend fun deleteSleepSession(entry: SleepSessionEntity)
+
+    @Query("SELECT * FROM sleep_movement_events ORDER BY timestampMillis DESC")
+    fun observeAllSleepEvents(): Flow<List<SleepMovementEventEntity>>
+
+    @Query("SELECT * FROM sleep_movement_events WHERE nightDateIso = :nightDateIso ORDER BY timestampMillis ASC")
+    fun observeSleepEventsForNight(nightDateIso: String): Flow<List<SleepMovementEventEntity>>
+
+    @Query("SELECT * FROM sleep_movement_events WHERE nightDateIso = :nightDateIso ORDER BY timestampMillis ASC")
+    suspend fun getSleepEventsForNightOnce(nightDateIso: String): List<SleepMovementEventEntity>
+
+    @Query("SELECT * FROM sleep_movement_events ORDER BY timestampMillis ASC")
+    suspend fun getAllSleepEventsOnce(): List<SleepMovementEventEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSleepEvent(event: SleepMovementEventEntity)
+
+    @Query("DELETE FROM sleep_movement_events WHERE nightDateIso = :nightDateIso")
+    suspend fun deleteSleepEventsForNight(nightDateIso: String)
+
     // Clear all local user data
     @Query("DELETE FROM workout_sessions")
     suspend fun deleteAllSessions()
@@ -167,6 +207,12 @@ interface WorkoutDao {
     @Query("DELETE FROM food_entries")
     suspend fun deleteAllFood()
 
+    @Query("DELETE FROM sleep_sessions")
+    suspend fun deleteAllSleepSessions()
+
+    @Query("DELETE FROM sleep_movement_events")
+    suspend fun deleteAllSleepEvents()
+
     @Transaction
     suspend fun clearAllUserData() {
         deleteAllSessions()
@@ -176,5 +222,7 @@ interface WorkoutDao {
         deleteAllDailySteps()
         deleteAllExerciseLinks()
         deleteAllFood()
+        deleteAllSleepSessions()
+        deleteAllSleepEvents()
     }
 }

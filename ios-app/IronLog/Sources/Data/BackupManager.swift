@@ -3,7 +3,7 @@ import SwiftData
 
 struct IronLogBackupPayload: Codable, Sendable {
     var app: String = "IronLog"
-    var version: Int = 4
+    var version: Int = 5
     var exportedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     var sessions: [SessionDTO] = []
     var splits: [SplitDayDTO] = []
@@ -12,6 +12,8 @@ struct IronLogBackupPayload: Codable, Sendable {
     var dailySteps: [DailyStepsDTO] = []
     var exerciseLinks: [ExerciseLinkDTO] = []
     var foodEntries: [FoodDTO] = []
+    var sleepSessions: [SleepDTO]?
+    var sleepEvents: [SleepEventDTO]?
 
     struct SessionDTO: Codable, Sendable {
         var id: String
@@ -80,6 +82,11 @@ struct IronLogBackupPayload: Codable, Sendable {
         var snackPlan: String
         var dinnerPlan: String
         var dietNotes: String
+        var targetBedtimeHour: Int?
+        var targetBedtimeMinute: Int?
+        var targetWakeHour: Int?
+        var targetWakeMinute: Int?
+        var sleepGoalMinutes: Int?
     }
 
     struct DailyStepsDTO: Codable, Sendable {
@@ -111,6 +118,38 @@ struct IronLogBackupPayload: Codable, Sendable {
         var notes: String
         var createdAt: Int64
     }
+
+    struct SleepDTO: Codable, Sendable {
+        var id: String
+        var dateIso: String
+        var inBedAtMillis: Int64
+        var sleepStartMillis: Int64
+        var wakeTimeMillis: Int64
+        var totalSleepMinutes: Int
+        var awakeMinutes: Int
+        var deepMinutes: Int
+        var coreMinutes: Int
+        var remMinutes: Int
+        var sleepScore: Int
+        var qualityPercent: Int
+        var pickupCount: Int
+        var postBedtimeSteps: Int
+        var midNightSteps: Int
+        var detectionStatus: String
+        var source: String
+        var segmentsJson: String
+        var notes: String
+        var createdAt: Int64
+    }
+
+    struct SleepEventDTO: Codable, Sendable {
+        var id: String
+        var nightDateIso: String
+        var timestampMillis: Int64
+        var eventType: String
+        var stepDelta: Int
+        var eventDescription: String
+    }
 }
 
 enum BackupManager {
@@ -123,6 +162,8 @@ enum BackupManager {
         let dailySteps = (try? context.fetch(FetchDescriptor<DailySteps>())) ?? []
         let links = (try? context.fetch(FetchDescriptor<ExerciseLink>())) ?? []
         let foods = (try? context.fetch(FetchDescriptor<FoodEntry>())) ?? []
+        let sleepSessions = (try? context.fetch(FetchDescriptor<SleepSession>())) ?? []
+        let sleepEvents = (try? context.fetch(FetchDescriptor<SleepMovementEvent>())) ?? []
 
         let sessionDTOs = sessions.map { s in
             IronLogBackupPayload.SessionDTO(
@@ -197,7 +238,12 @@ enum BackupManager {
                 lunchPlan: p.lunchPlan,
                 snackPlan: p.snackPlan,
                 dinnerPlan: p.dinnerPlan,
-                dietNotes: p.dietNotes
+                dietNotes: p.dietNotes,
+                targetBedtimeHour: p.targetBedtimeHour,
+                targetBedtimeMinute: p.targetBedtimeMinute,
+                targetWakeHour: p.targetWakeHour,
+                targetWakeMinute: p.targetWakeMinute,
+                sleepGoalMinutes: p.sleepGoalMinutes
             )
         }
 
@@ -237,6 +283,40 @@ enum BackupManager {
                     fatG: $0.fatG,
                     notes: $0.notes,
                     createdAt: $0.createdAt
+                )
+            },
+            sleepSessions: sleepSessions.map {
+                IronLogBackupPayload.SleepDTO(
+                    id: $0.id,
+                    dateIso: $0.dateIso,
+                    inBedAtMillis: $0.inBedAtMillis,
+                    sleepStartMillis: $0.sleepStartMillis,
+                    wakeTimeMillis: $0.wakeTimeMillis,
+                    totalSleepMinutes: $0.totalSleepMinutes,
+                    awakeMinutes: $0.awakeMinutes,
+                    deepMinutes: $0.deepMinutes,
+                    coreMinutes: $0.coreMinutes,
+                    remMinutes: $0.remMinutes,
+                    sleepScore: $0.sleepScore,
+                    qualityPercent: $0.qualityPercent,
+                    pickupCount: $0.pickupCount,
+                    postBedtimeSteps: $0.postBedtimeSteps,
+                    midNightSteps: $0.midNightSteps,
+                    detectionStatus: $0.detectionStatus,
+                    source: $0.source,
+                    segmentsJson: $0.segmentsJson,
+                    notes: $0.notes,
+                    createdAt: $0.createdAt
+                )
+            },
+            sleepEvents: sleepEvents.map {
+                IronLogBackupPayload.SleepEventDTO(
+                    id: $0.id,
+                    nightDateIso: $0.nightDateIso,
+                    timestampMillis: $0.timestampMillis,
+                    eventType: $0.eventType,
+                    stepDelta: $0.stepDelta,
+                    eventDescription: $0.eventDescription
                 )
             }
         )
@@ -339,7 +419,12 @@ enum BackupManager {
                     lunchPlan: pDTO.lunchPlan,
                     snackPlan: pDTO.snackPlan,
                     dinnerPlan: pDTO.dinnerPlan,
-                    dietNotes: pDTO.dietNotes
+                    dietNotes: pDTO.dietNotes,
+                    targetBedtimeHour: pDTO.targetBedtimeHour ?? 23,
+                    targetBedtimeMinute: pDTO.targetBedtimeMinute ?? 0,
+                    targetWakeHour: pDTO.targetWakeHour ?? 7,
+                    targetWakeMinute: pDTO.targetWakeMinute ?? 0,
+                    sleepGoalMinutes: pDTO.sleepGoalMinutes ?? 480
                 )
             )
         }
@@ -369,6 +454,46 @@ enum BackupManager {
                     fatG: f.fatG,
                     notes: f.notes,
                     createdAt: f.createdAt
+                )
+            )
+        }
+
+        for sl in payload.sleepSessions ?? [] {
+            context.insert(
+                SleepSession(
+                    id: sl.id,
+                    dateIso: sl.dateIso,
+                    inBedAtMillis: sl.inBedAtMillis,
+                    sleepStartMillis: sl.sleepStartMillis,
+                    wakeTimeMillis: sl.wakeTimeMillis,
+                    totalSleepMinutes: sl.totalSleepMinutes,
+                    awakeMinutes: sl.awakeMinutes,
+                    deepMinutes: sl.deepMinutes,
+                    coreMinutes: sl.coreMinutes,
+                    remMinutes: sl.remMinutes,
+                    sleepScore: sl.sleepScore,
+                    qualityPercent: sl.qualityPercent,
+                    pickupCount: sl.pickupCount,
+                    postBedtimeSteps: sl.postBedtimeSteps,
+                    midNightSteps: sl.midNightSteps,
+                    detectionStatus: sl.detectionStatus,
+                    source: sl.source,
+                    segmentsJson: sl.segmentsJson,
+                    notes: sl.notes,
+                    createdAt: sl.createdAt
+                )
+            )
+        }
+
+        for ev in payload.sleepEvents ?? [] {
+            context.insert(
+                SleepMovementEvent(
+                    id: ev.id,
+                    nightDateIso: ev.nightDateIso,
+                    timestampMillis: ev.timestampMillis,
+                    eventType: ev.eventType,
+                    stepDelta: ev.stepDelta,
+                    eventDescription: ev.eventDescription
                 )
             )
         }

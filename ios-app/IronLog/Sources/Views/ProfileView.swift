@@ -22,6 +22,10 @@ struct ProfileView: View {
     @State private var dinner = ""
     @State private var dietNotes = ""
 
+    @State private var bedTime = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var wakeTime = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var sleepGoalHoursText = "8"
+
     @State private var showExporter = false
     @State private var showImporter = false
     @State private var exportDoc = BackupJSONDocument(text: "{}")
@@ -49,6 +53,7 @@ struct ProfileView: View {
 
                     profileCard
                     dietCard
+                    sleepScheduleCard
                     remindersCard
                     backupAndClearCard
                 }
@@ -307,6 +312,43 @@ struct ProfileView: View {
         .ironCard()
     }
 
+    private var sleepScheduleCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("SLEEP SCHEDULE & MONITOR", systemImage: "moon.zzz")
+                .font(.caption.monospaced())
+                .foregroundStyle(Color(hex: 0xF472B6))
+            Text("Checks iPhone motion & step activity after bedtime so sleep onset pauses until you settle.")
+                .font(.caption)
+                .foregroundStyle(IronLogTheme.textSecondary)
+            DatePicker("Target Bedtime", selection: $bedTime, displayedComponents: .hourAndMinute)
+            DatePicker("Target Wake Time", selection: $wakeTime, displayedComponents: .hourAndMinute)
+            TextField("Sleep Goal (hours)", text: $sleepGoalHoursText).keyboardType(.decimalPad)
+                .padding(10).background(IronLogTheme.bgBlack).clipShape(RoundedRectangle(cornerRadius: 8))
+            Button("Save Sleep Schedule") {
+                let cal = Calendar.current
+                let b = cal.dateComponents([.hour, .minute], from: bedTime)
+                let w = cal.dateComponents([.hour, .minute], from: wakeTime)
+                let goalMin = Int((Double(sleepGoalHoursText) ?? 8.0) * 60.0)
+                vm.saveSleepSchedule(
+                    bedHour: b.hour ?? 23,
+                    bedMinute: b.minute ?? 0,
+                    wakeHour: w.hour ?? 7,
+                    wakeMinute: w.minute ?? 0,
+                    goalMinutes: goalMin,
+                    context: modelContext
+                )
+                statusMessage = "Sleep schedule saved."
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(Color(hex: 0x9333EA))
+            .foregroundStyle(.white)
+            .fontWeight(.semibold)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .ironCard()
+    }
+
     private func loadProfileDrafts() {
         guard let p = profiles.first else { return }
         name = p.name
@@ -322,6 +364,9 @@ struct ProfileView: View {
         snacks = p.snackPlan
         dinner = p.dinnerPlan
         dietNotes = p.dietNotes
+        bedTime = Calendar.current.date(bySettingHour: p.targetBedtimeHour, minute: p.targetBedtimeMinute, second: 0, of: Date()) ?? Date()
+        wakeTime = Calendar.current.date(bySettingHour: p.targetWakeHour, minute: p.targetWakeMinute, second: 0, of: Date()) ?? Date()
+        sleepGoalHoursText = IronLogFormat.num(Double(p.sleepGoalMinutes) / 60.0)
     }
 }
 

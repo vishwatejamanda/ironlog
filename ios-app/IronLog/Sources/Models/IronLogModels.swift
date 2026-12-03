@@ -187,6 +187,11 @@ final class UserProfile {
     var snackPlan: String
     var dinnerPlan: String
     var dietNotes: String
+    var targetBedtimeHour: Int = 23
+    var targetBedtimeMinute: Int = 0
+    var targetWakeHour: Int = 7
+    var targetWakeMinute: Int = 0
+    var sleepGoalMinutes: Int = 480
     var updatedAt: Int64
 
     init(
@@ -204,6 +209,11 @@ final class UserProfile {
         snackPlan: String = "",
         dinnerPlan: String = "",
         dietNotes: String = "",
+        targetBedtimeHour: Int = 23,
+        targetBedtimeMinute: Int = 0,
+        targetWakeHour: Int = 7,
+        targetWakeMinute: Int = 0,
+        sleepGoalMinutes: Int = 480,
         updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) {
         self.id = id
@@ -220,6 +230,11 @@ final class UserProfile {
         self.snackPlan = snackPlan
         self.dinnerPlan = dinnerPlan
         self.dietNotes = dietNotes
+        self.targetBedtimeHour = targetBedtimeHour
+        self.targetBedtimeMinute = targetBedtimeMinute
+        self.targetWakeHour = targetWakeHour
+        self.targetWakeMinute = targetWakeMinute
+        self.sleepGoalMinutes = sleepGoalMinutes
         self.updatedAt = updatedAt
     }
 
@@ -319,6 +334,100 @@ final class FoodEntry {
         self.fatG = fatG
         self.notes = notes
         self.createdAt = createdAt
+    }
+}
+
+@Model
+final class SleepSession {
+    @Attribute(.unique) var id: String
+    var dateIso: String
+    var inBedAtMillis: Int64
+    var sleepStartMillis: Int64
+    var wakeTimeMillis: Int64
+    var totalSleepMinutes: Int
+    var awakeMinutes: Int
+    var deepMinutes: Int
+    var coreMinutes: Int
+    var remMinutes: Int
+    var sleepScore: Int
+    var qualityPercent: Int
+    var pickupCount: Int
+    var postBedtimeSteps: Int
+    var midNightSteps: Int
+    var detectionStatus: String
+    var source: String
+    var segmentsJson: String
+    var notes: String
+    var createdAt: Int64
+
+    init(
+        id: String = UUID().uuidString,
+        dateIso: String,
+        inBedAtMillis: Int64,
+        sleepStartMillis: Int64,
+        wakeTimeMillis: Int64,
+        totalSleepMinutes: Int,
+        awakeMinutes: Int = 0,
+        deepMinutes: Int = 0,
+        coreMinutes: Int = 0,
+        remMinutes: Int = 0,
+        sleepScore: Int = 0,
+        qualityPercent: Int = 0,
+        pickupCount: Int = 0,
+        postBedtimeSteps: Int = 0,
+        midNightSteps: Int = 0,
+        detectionStatus: String = "Manual",
+        source: String = "Manual",
+        segmentsJson: String = "[]",
+        notes: String = "",
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.id = id
+        self.dateIso = dateIso
+        self.inBedAtMillis = inBedAtMillis
+        self.sleepStartMillis = sleepStartMillis
+        self.wakeTimeMillis = wakeTimeMillis
+        self.totalSleepMinutes = totalSleepMinutes
+        self.awakeMinutes = awakeMinutes
+        self.deepMinutes = deepMinutes
+        self.coreMinutes = coreMinutes
+        self.remMinutes = remMinutes
+        self.sleepScore = sleepScore
+        self.qualityPercent = qualityPercent
+        self.pickupCount = pickupCount
+        self.postBedtimeSteps = postBedtimeSteps
+        self.midNightSteps = midNightSteps
+        self.detectionStatus = detectionStatus
+        self.source = source
+        self.segmentsJson = segmentsJson
+        self.notes = notes
+        self.createdAt = createdAt
+    }
+}
+
+@Model
+final class SleepMovementEvent {
+    @Attribute(.unique) var id: String
+    var nightDateIso: String
+    var timestampMillis: Int64
+    var eventType: String
+    var stepDelta: Int
+    var eventDescription: String
+
+    init(
+        id: String = UUID().uuidString,
+        nightDateIso: String,
+        timestampMillis: Int64,
+        eventType: String,
+        stepDelta: Int = 0,
+        eventDescription: String = ""
+    ) {
+        self.id = id
+        self.nightDateIso = nightDateIso
+        self.timestampMillis = timestampMillis
+        self.eventType = eventType
+        self.stepDelta = stepDelta
+        self.eventDescription = eventDescription
     }
 }
 

@@ -1,6 +1,10 @@
 package com.ironlog.notebook
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -23,12 +27,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ironlog.notebook.sensors.SleepMonitor
 import com.ironlog.notebook.ui.screens.*
 import com.ironlog.notebook.ui.theme.*
 
 enum class NavTab(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.EditNote),
     FOOD("Food", Icons.Outlined.Restaurant),
+    SLEEP("Sleep", Icons.Outlined.Bedtime),
     HISTORY("History", Icons.Outlined.CalendarMonth),
     PROGRESS("Stats", Icons.Outlined.ShowChart),
     SPLIT("Split", Icons.Outlined.ViewWeek),
@@ -45,6 +51,29 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
                 var currentTab by remember { mutableStateOf(NavTab.TODAY) }
+
+                DisposableEffect(context) {
+                    val screenReceiver = object : BroadcastReceiver() {
+                        override fun onReceive(ctx: Context?, intent: Intent?) {
+                            val act = intent?.action ?: return
+                            SleepMonitor.recordScreenState(context.applicationContext, act)
+                        }
+                    }
+                    val filter = IntentFilter().apply {
+                        addAction(Intent.ACTION_SCREEN_ON)
+                        addAction(Intent.ACTION_SCREEN_OFF)
+                        addAction(Intent.ACTION_USER_PRESENT)
+                    }
+                    ContextCompat.registerReceiver(
+                        context.applicationContext,
+                        screenReceiver,
+                        filter,
+                        ContextCompat.RECEIVER_NOT_EXPORTED
+                    )
+                    onDispose {
+                        runCatching { context.applicationContext.unregisterReceiver(screenReceiver) }
+                    }
+                }
 
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
@@ -80,11 +109,11 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentTab == tab,
                                     onClick = { currentTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(18.dp)) },
                                     label = {
                                         Text(
                                             text = tab.label,
-                                            fontSize = 10.sp,
+                                            fontSize = 9.sp,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -106,11 +135,16 @@ class MainActivity : ComponentActivity() {
                             NavTab.TODAY -> TodayScreen(
                                 vm = vm,
                                 onOpenProfile = { currentTab = NavTab.PROFILE },
-                                onOpenFoodTab = { currentTab = NavTab.FOOD }
+                                onOpenFoodTab = { currentTab = NavTab.FOOD },
+                                onOpenSleepTab = { currentTab = NavTab.SLEEP }
                             )
                             NavTab.FOOD -> FoodScreen(
                                 vm = vm,
                                 onOpenLogCardio = { currentTab = NavTab.TODAY }
+                            )
+                            NavTab.SLEEP -> SleepScreen(
+                                vm = vm,
+                                onOpenProfile = { currentTab = NavTab.PROFILE }
                             )
                             NavTab.HISTORY -> HistoryScreen(
                                 vm = vm,

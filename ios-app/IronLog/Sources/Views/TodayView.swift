@@ -5,6 +5,7 @@ struct TodayView: View {
     @Bindable var vm: IronLogViewModel
     var onOpenProfile: () -> Void
     var onOpenFoodTab: () -> Void = {}
+    var onOpenSleep: () -> Void = {}
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \WorkoutSession.createdAt, order: .forward) private var allSessions: [WorkoutSession]
@@ -13,6 +14,8 @@ struct TodayView: View {
     @Query private var profiles: [UserProfile]
     @Query private var allDailySteps: [DailySteps]
     @Query(sort: \FoodEntry.createdAt, order: .forward) private var allFood: [FoodEntry]
+    @Query(sort: \SleepSession.createdAt, order: .reverse) private var allSleep: [SleepSession]
+    @Query(sort: \SleepMovementEvent.timestampMillis, order: .forward) private var allSleepEvents: [SleepMovementEvent]
 
     @State private var showNewSessionSheet = false
     @State private var showCardioSheet = false
@@ -90,6 +93,8 @@ struct TodayView: View {
                         .ironCard()
                     }
                     .buttonStyle(.plain)
+
+                    sleepSummaryCard
 
                     if sessionsForDate.isEmpty && cardioForDate.isEmpty {
                         emptyDayCard
@@ -172,6 +177,46 @@ struct TodayView: View {
                 Button("Cancel", role: .cancel) {}
             }
         }
+    }
+
+    private var sleepSummaryCard: some View {
+        let sleepForDate = allSleep.first(where: { $0.dateIso == vm.selectedDateIso })
+        let bedH = userProfile?.targetBedtimeHour ?? 23
+        let bedM = userProfile?.targetBedtimeMinute ?? 0
+        let wakeH = userProfile?.targetWakeHour ?? 7
+        let wakeM = userProfile?.targetWakeMinute ?? 0
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let activeNightIso = SleepEngine.currentNightWakeDateIso(nowMillis: nowMs, bedHour: bedH)
+        let (schedBed, _) = SleepEngine.scheduledWindowMillis(wakeDateIso: activeNightIso, bedHour: bedH, bedMinute: bedM, wakeHour: wakeH, wakeMinute: wakeM)
+        let liveEval = SleepEngine.evaluateLiveBedtimeStatus(
+            nowMillis: nowMs,
+            scheduledBedtimeMillis: schedBed,
+            signals: allSleepEvents.filter { $0.nightDateIso == activeNightIso }.map {
+                NightActivitySignal(timestampMillis: $0.timestampMillis, stepDelta: $0.stepDelta, screenActive: $0.eventType.contains("SCREEN"), unlocked: true, note: $0.eventDescription)
+            }
+        )
+        let isAwakeAlert = vm.selectedDateIso == todayIso && (liveEval.state == .notAsleepYetSteps || liveEval.state == .notAsleepYetScreen)
+        let labelText: String = {
+            if isAwakeAlert { return liveEval.headline }
+            if let s = sleepForDate {
+                return "Sleep · \(SleepEngine.formatDuration(s.totalSleepMinutes)) · Score \(s.sleepScore) (\(s.qualityPercent)%)"
+            }
+            return String(format: "Sleep · Not logged yet (Target %02d:%02d)", bedH, bedM)
+        }()
+
+        return Button(action: onOpenSleep) {
+            HStack {
+                Label(labelText, systemImage: "moon.zzz")
+                    .font(.subheadline)
+                    .foregroundStyle(IronLogTheme.textPrimary)
+                Spacer()
+                Text("Open Sleep →")
+                    .font(.caption.bold())
+                    .foregroundStyle(Color(hex: 0xF472B6))
+            }
+            .ironCard(borderColor: isAwakeAlert ? IronLogTheme.accentOchre : IronLogTheme.borderSubtle)
+        }
+        .buttonStyle(.plain)
     }
 
     private var headerBar: some View {

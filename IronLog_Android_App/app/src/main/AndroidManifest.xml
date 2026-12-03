@@ -43,6 +43,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".reminders.SleepCheckReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.BootReceiver"
             android:exported="true">
             <intent-filter>

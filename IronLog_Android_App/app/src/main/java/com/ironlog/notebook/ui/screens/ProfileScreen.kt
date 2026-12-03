@@ -37,6 +37,7 @@ fun ProfileScreen(vm: MainViewModel) {
     val profile by vm.userProfile.collectAsState()
     val gymReminder by vm.gymReminder.collectAsState()
     val walkingReminder by vm.walkingReminder.collectAsState()
+    val isSleepMonitorEnabled by vm.isSleepMonitorEnabled.collectAsState()
 
     // Profile drafts
     var name by remember(profile) { mutableStateOf(profile?.name ?: "") }
@@ -45,6 +46,13 @@ fun ProfileScreen(vm: MainViewModel) {
     var weightText by remember(profile) { mutableStateOf(if ((profile?.weightKg ?: 0.0) > 0) formatNum(profile!!.weightKg) else "") }
     var gender by remember(profile) { mutableStateOf(profile?.gender?.ifBlank { "Male" } ?: "Male") }
     var stepGoalText by remember(profile) { mutableStateOf((profile?.dailyStepGoal ?: 8000).toString()) }
+
+    // Sleep schedule drafts
+    var bedHourText by remember(profile) { mutableStateOf(String.format("%02d", profile?.targetBedtimeHour ?: 23)) }
+    var bedMinText by remember(profile) { mutableStateOf(String.format("%02d", profile?.targetBedtimeMinute ?: 0)) }
+    var wakeHourText by remember(profile) { mutableStateOf(String.format("%02d", profile?.targetWakeHour ?: 7)) }
+    var wakeMinText by remember(profile) { mutableStateOf(String.format("%02d", profile?.targetWakeMinute ?: 0)) }
+    var sleepGoalHoursText by remember(profile) { mutableStateOf(formatNum((profile?.sleepGoalMinutes ?: 480) / 60.0)) }
 
     // Diet drafts
     var caloriesText by remember(profile) { mutableStateOf(if ((profile?.dailyCalorieGoal ?: 0) > 0) profile!!.dailyCalorieGoal.toString() else "") }
@@ -426,7 +434,112 @@ fun ProfileScreen(vm: MainViewModel) {
             }
         }
 
-        // 4. Local Storage, Backup & Clear Data
+        // 4. Sleep Schedule & Overnight Step Monitor
+        item {
+            Surface(
+                color = SurfaceDark,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BorderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFFF472B6), modifier = Modifier.size(18.dp))
+                            Text("SLEEP SCHEDULE & MONITOR", style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color(0xFFF472B6))
+                        }
+                        Switch(
+                            checked = isSleepMonitorEnabled,
+                            onCheckedChange = { enabled ->
+                                vm.setSleepMonitorEnabled(enabled)
+                                Toast.makeText(
+                                    context,
+                                    if (enabled) "Overnight step & screen sleep monitor enabled" else "Overnight sleep monitor paused",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
+                    Text(
+                        "Checks step & phone screen activity after bedtime so if you are still walking or awake, sleep onset waits until you settle.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = bedHourText,
+                            onValueChange = { bedHourText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Bed Hr (0-23)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        OutlinedTextField(
+                            value = bedMinText,
+                            onValueChange = { bedMinText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Bed Min") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        OutlinedTextField(
+                            value = wakeHourText,
+                            onValueChange = { wakeHourText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Wake Hr") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        OutlinedTextField(
+                            value = wakeMinText,
+                            onValueChange = { wakeMinText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Wake Min") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = sleepGoalHoursText,
+                        onValueChange = { sleepGoalHoursText = it },
+                        label = { Text("Sleep Goal (hours, e.g. 8)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    Button(
+                        onClick = {
+                            val bH = (bedHourText.toIntOrNull() ?: 23).coerceIn(0, 23)
+                            val bM = (bedMinText.toIntOrNull() ?: 0).coerceIn(0, 59)
+                            val wH = (wakeHourText.toIntOrNull() ?: 7).coerceIn(0, 23)
+                            val wM = (wakeMinText.toIntOrNull() ?: 0).coerceIn(0, 59)
+                            val goalMin = ((sleepGoalHoursText.toDoubleOrNull() ?: 8.0) * 60.0).toInt().coerceIn(240, 720)
+                            vm.saveSleepSchedule(bH, bM, wH, wM, goalMin)
+                            Toast.makeText(context, "Sleep schedule saved", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated),
+                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF9333EA).copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFFF472B6), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save Sleep Schedule", color = androidx.compose.ui.graphics.Color(0xFFF472B6), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        // 5. Local Storage, Backup & Clear Data
         item {
             LocalBackupAndClearSection(
                 vm = vm,
@@ -436,6 +549,11 @@ fun ProfileScreen(vm: MainViewModel) {
                     heightText = ""
                     weightText = ""
                     stepGoalText = "8000"
+                    bedHourText = "23"
+                    bedMinText = "00"
+                    wakeHourText = "07"
+                    wakeMinText = "00"
+                    sleepGoalHoursText = "8"
                     caloriesText = ""
                     proteinText = ""
                     breakfast = ""

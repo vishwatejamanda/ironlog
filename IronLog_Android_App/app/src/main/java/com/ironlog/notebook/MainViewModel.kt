@@ -8,10 +8,14 @@ import com.ironlog.notebook.reminders.ReminderConfig
 import com.ironlog.notebook.reminders.ReminderPrefs
 import com.ironlog.notebook.reminders.ReminderScheduler
 import com.ironlog.notebook.reminders.ReminderType
+import com.ironlog.notebook.sensors.SleepMonitor
 import com.ironlog.notebook.sensors.StepTracker
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -46,6 +50,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val allFood: StateFlow<List<FoodEntryEntity>> = dao.observeAllFood()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allSleepSessions: StateFlow<List<SleepSessionEntity>> = dao.observeAllSleepSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allSleepEvents: StateFlow<List<SleepMovementEventEntity>> = dao.observeAllSleepEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isSleepMonitorEnabled = MutableStateFlow(SleepMonitor.isEnabled(appContext))
+    val isSleepMonitorEnabled: StateFlow<Boolean> = _isSleepMonitorEnabled.asStateFlow()
+
     private val _gymReminder = MutableStateFlow(ReminderPrefs.load(appContext, ReminderType.GYM))
     val gymReminder: StateFlow<ReminderConfig> = _gymReminder.asStateFlow()
 
@@ -68,11 +81,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             DefaultPlanSeeder.seedIfEmpty(dao)
+            val p = dao.getProfileOnce() ?: UserProfileEntity()
+            if (SleepMonitor.isEnabled(appContext)) {
+                SleepMonitor.scheduleNightCheckpoints(
+                    context = appContext,
+                    bedHour = p.targetBedtimeHour,
+                    bedMinute = p.targetBedtimeMinute,
+                    wakeHour = p.targetWakeHour,
+                    wakeMinute = p.targetWakeMinute
+                )
+            }
         }
     }
 
     fun startStepTracking() {
         _isStepTrackingActive.value = stepTracker.start()
+        viewModelScope.launch {
+            SleepMonitor.sampleHardwareAndEvaluate(appContext, tag = "app_resume")
+        }
     }
 
     fun stopStepTracking() {
@@ -477,6 +503,150 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ReminderScheduler.triggerTestNow(appContext, type)
     }
 
+    // Sleep Schedule, Night Movement & Manual/Confirmed Logging
+    fun setSleepMonitorEnabled(enabled: Boolean) {
+        SleepMonitor.setEnabled(appContext, enabled)
+        _isSleepMonitorEnabled.value = enabled
+        viewModelScope.launch {
+            val p = dao.getProfileOnce() ?: UserProfileEntity()
+            if (enabled) {
+                SleepMonitor.scheduleNightCheckpoints(
+                    context = appContext,
+                    bedHour = p.targetBedtimeHour,
+                    bedMinute = p.targetBedtimeMinute,
+                    wakeHour = p.targetWakeHour,
+                    wakeMinute = p.targetWakeMinute
+                )
+            } else {
+                SleepMonitor.cancelScheduledChecks(appContext)
+            }
+        }
+    }
+
+    fun saveSleepSchedule(
+        bedHour: Int,
+        bedMinute: Int,
+        wakeHour: Int,
+        wakeMinute: Int,
+        sleepGoalMinutes: Int
+    ) {
+        viewModelScope.launch {
+            val current = dao.getProfileOnce() ?: UserProfileEntity()
+            val updated = current.copy(
+                id = 1,
+                targetBedtimeHour = bedHour.coerceIn(0, 23),
+                targetBedtimeMinute = bedMinute.coerceIn(0, 59),
+                targetWakeHour = wakeHour.coerceIn(0, 23),
+                targetWakeMinute = wakeMinute.coerceIn(0, 59),
+                sleepGoalMinutes = sleepGoalMinutes.coerceIn(240, 720),
+                updatedAt = System.currentTimeMillis()
+            )
+            dao.upsertProfile(updated)
+            if (SleepMonitor.isEnabled(appContext)) {
+                SleepMonitor.scheduleNightCheckpoints(
+                    context = appContext,
+                    bedHour = updated.targetBedtimeHour,
+                    bedMinute = updated.targetBedtimeMinute,
+                    wakeHour = updated.targetWakeHour,
+                    wakeMinute = updated.targetWakeMinute
+                )
+            }
+        }
+    }
+
+    fun saveSleepSession(
+        dateIso: String,
+        inBedAtMillis: Long,
+        sleepStartMillis: Long,
+        wakeTimeMillis: Long,
+        pickupCount: Int,
+        awakeMinutesExtra: Int,
+        postBedtimeSteps: Int,
+        midNightSteps: Int,
+        status: String,
+        source: String,
+        notes: String,
+        existingId: String? = null
+    ) {
+        viewModelScope.launch {
+            val profile = dao.getProfileOnce() ?: UserProfileEntity()
+            val (schedBed, schedWake) = SleepEngine.scheduledWindowMillis(
+                wakeDateIso = dateIso,
+                bedHour = profile.targetBedtimeHour,
+                bedMinute = profile.targetBedtimeMinute,
+                wakeHour = profile.targetWakeHour,
+                wakeMinute = profile.targetWakeMinute
+            )
+            val spanMin = ((wakeTimeMillis - sleepStartMillis) / 60_000L).toInt().coerceAtLeast(0)
+            val gaps = if (awakeMinutesExtra > 0 && spanMin > 30) {
+                val count = pickupCount.coerceAtLeast(1)
+                val perGap = (awakeMinutesExtra / count).coerceAtLeast(2)
+                (1..count).map { idx ->
+                    val offset = ((spanMin * idx) / (count + 1)).coerceIn(5, (spanMin - perGap).coerceAtLeast(5))
+                    offset to perGap
+                }
+            } else emptyList()
+
+            val session = SleepEngine.buildSessionFromTimes(
+                dateIso = dateIso,
+                inBedAtMillis = inBedAtMillis,
+                sleepStartMillis = sleepStartMillis,
+                wakeTimeMillis = wakeTimeMillis,
+                awakeGaps = gaps,
+                pickupCount = pickupCount,
+                postBedtimeSteps = postBedtimeSteps,
+                midNightSteps = midNightSteps,
+                sleepGoalMinutes = profile.sleepGoalMinutes,
+                scheduledBedtimeMillis = schedBed,
+                scheduledWakeMillis = schedWake,
+                recentSessions = dao.getAllSleepOnce(),
+                detectionStatus = status,
+                source = source,
+                notes = notes.trim(),
+                existingId = existingId
+            )
+            dao.insertSleepSession(session)
+        }
+    }
+
+    fun confirmSleepSession(session: SleepSessionEntity) {
+        viewModelScope.launch {
+            dao.updateSleepSession(session.copy(detectionStatus = "Confirmed"))
+        }
+    }
+
+    fun deleteSleepSession(session: SleepSessionEntity) {
+        viewModelScope.launch {
+            dao.deleteSleepSession(session)
+        }
+    }
+
+    fun refreshOvernightSleepCheck(onDone: (SleepSessionEntity?) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = SleepMonitor.sampleHardwareAndEvaluate(appContext, tag = "manual_refresh")
+            onDone(result)
+        }
+    }
+
+    fun logPostBedtimeStillAwake(stepDelta: Int = 0, reason: String = "Manual still-awake check") {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val p = dao.getProfileOnce() ?: UserProfileEntity()
+            val wakeDateIso = SleepEngine.currentNightWakeDateIso(now, p.targetBedtimeHour, p.targetBedtimeMinute)
+            val timeLabel = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("hh:mm a"))
+            dao.insertSleepEvent(
+                SleepMovementEventEntity(
+                    nightDateIso = wakeDateIso,
+                    timestampMillis = now,
+                    eventType = if (stepDelta > 0) "POST_BEDTIME_STEPS" else "POST_BEDTIME_SCREEN",
+                    stepDelta = stepDelta,
+                    description = "Not asleep yet ($reason) at $timeLabel"
+                )
+            )
+        }
+    }
+
     // Clear All Local Data
     fun clearAllLocalData(keepDefaultSplit: Boolean, onDone: () -> Unit = {}) {
         viewModelScope.launch {
@@ -486,6 +656,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             ReminderScheduler.cancelAll(appContext)
             StepTracker.resetPrefs(appContext)
+            SleepMonitor.clearPrefs(appContext)
+            _isSleepMonitorEnabled.value = true
             _gymReminder.value = ReminderPrefs.load(appContext, ReminderType.GYM)
             _walkingReminder.value = ReminderPrefs.load(appContext, ReminderType.WALKING)
             _selectedDate.value = LocalDate.now().toString()
@@ -501,7 +673,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             profile = dao.getProfileOnce(),
             dailySteps = dao.getAllDailyStepsOnce(),
             exerciseLinks = dao.getAllExerciseLinksOnce(),
-            foodEntries = dao.getAllFoodOnce()
+            foodEntries = dao.getAllFoodOnce(),
+            sleepSessions = dao.getAllSleepOnce(),
+            sleepEvents = dao.getAllSleepEventsOnce()
         )
     }
 

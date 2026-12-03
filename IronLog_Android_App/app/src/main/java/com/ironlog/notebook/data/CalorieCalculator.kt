@@ -271,12 +271,14 @@ object CalorieCalculator {
         sessionsForDate: List<SessionWithExercises>,
         cardioForDate: List<CardioEntryEntity>,
         foodForDate: List<FoodEntryEntity>,
-        dailySteps: Int
+        dailySteps: Int,
+        sleepForDate: SleepSessionEntity? = null
     ): List<DayTimelineLine> {
         val hasAnything = sessionsForDate.isNotEmpty() ||
             cardioForDate.isNotEmpty() ||
             foodForDate.isNotEmpty() ||
-            dailySteps > 0
+            dailySteps > 0 ||
+            sleepForDate != null
 
         if (!hasAnything) {
             return listOf(
@@ -299,6 +301,26 @@ object CalorieCalculator {
 
         fun formatQty(q: Double): String =
             if (q % 1.0 == 0.0) q.toInt().toString() else String.format("%.1f", q)
+
+        if (sleepForDate != null) {
+            if (sleepForDate.totalSleepMinutes == 0) {
+                lines.add(
+                    DayTimelineLine(
+                        "Sleep",
+                        "No continuous sleep recorded overnight (${sleepForDate.postBedtimeSteps} steps detected)."
+                    )
+                )
+            } else {
+                val wakeStr = timeLabel(sleepForDate.wakeTimeMillis)
+                val delayPart = if (sleepForDate.postBedtimeSteps > 0) " (${sleepForDate.postBedtimeSteps} post-bedtime steps)" else ""
+                lines.add(
+                    DayTimelineLine(
+                        "Sleep",
+                        "Slept ${SleepEngine.formatDuration(sleepForDate.totalSleepMinutes)} (Score ${sleepForDate.sleepScore}, ${sleepForDate.qualityPercent}% quality), waking up at $wakeStr$delayPart."
+                    )
+                )
+            }
+        }
 
         fun describeFoods(category: String): String? {
             val items = foodForDate.filter { it.mealCategory.equals(category, ignoreCase = true) }
