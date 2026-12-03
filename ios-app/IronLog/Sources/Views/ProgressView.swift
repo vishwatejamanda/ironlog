@@ -625,7 +625,8 @@ struct SleepAnalyticsView: View {
                                 let barH = max(mins > 0 ? 4 : 2, h * CGFloat(min(1.0, Double(mins) / Double(max(1, maxScale)))))
                                 RoundedRectangle(cornerRadius: 4)
                                     .fill(mins <= 0 ? Color.gray.opacity(0.25) : (mins >= goalMin ? sleepViolet : Color.gray.opacity(0.55)))
-                                    .frame(maxWidth: .infinity, height: barH)
+                                    .frame(height: barH)
+                                    .frame(maxWidth: .infinity)
                             }
                         }
                     }
