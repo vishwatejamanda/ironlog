@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.ironlog.notebook.MainViewModel
+import com.ironlog.notebook.data.CalorieCalculator
 import com.ironlog.notebook.ui.theme.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -34,8 +35,21 @@ fun ProgressScreen(vm: MainViewModel) {
     val allCardio by vm.allCardio.collectAsState()
     val todaySteps by vm.todaySteps.collectAsState()
     val allDailySteps by vm.allDailySteps.collectAsState()
+    val allFood by vm.allFood.collectAsState()
+    val userProfile by vm.userProfile.collectAsState()
 
     val today = remember { LocalDate.now() }
+    val todayIso = today.toString()
+    val todaySummary = remember(todayIso, userProfile, allSessions, allCardio, todaySteps, allFood) {
+        CalorieCalculator.buildDailySummary(
+            dateIso = todayIso,
+            profile = userProfile,
+            sessionsForDate = allSessions.filter { it.session.dateIso == todayIso },
+            cardioForDate = allCardio.filter { it.dateIso == todayIso },
+            dailySteps = todaySteps?.steps ?: 0,
+            foodForDate = allFood.filter { it.dateIso == todayIso }
+        )
+    }
     val totalWorkouts = allSessions.size
     val totalSets = remember(allSessions) {
         allSessions.sumOf { s -> s.exercises.sumOf { it.sets.size } }
@@ -113,6 +127,17 @@ fun ProgressScreen(vm: MainViewModel) {
                 StatCard("TODAY'S STEPS", "${todaySteps?.steps ?: 0}", Modifier.weight(1f))
                 StatCard("WALK / RUN DIST", "${formatNum(totalCardioDist)} km", Modifier.weight(1f))
             }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard("TODAY BURNED", "${todaySummary.totalActivityBurn} kcal", Modifier.weight(1f))
+                StatCard("TODAY INTAKE", "${todaySummary.totalFoodIntake} kcal", Modifier.weight(1f))
+            }
+        }
+        item {
+            val defTitle = if (todaySummary.calorieDeficit >= 0) "TODAY DEFICIT" else "TODAY SURPLUS"
+            val defAmt = kotlin.math.abs(todaySummary.calorieDeficit)
+            StatCard(defTitle, "$defAmt kcal (Out ${todaySummary.totalEnergyOut} − In ${todaySummary.totalFoodIntake})", Modifier.fillMaxWidth())
         }
         if (totalTrackedSteps > 0) {
             item {

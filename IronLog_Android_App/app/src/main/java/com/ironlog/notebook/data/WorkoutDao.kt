@@ -126,6 +126,25 @@ interface WorkoutDao {
     @Query("DELETE FROM exercise_links WHERE exerciseKey = :exerciseKey")
     suspend fun deleteExerciseLink(exerciseKey: String)
 
+    // Food & Calorie Intake Logs
+    @Query("SELECT * FROM food_entries ORDER BY dateIso DESC, createdAt ASC")
+    fun observeAllFood(): Flow<List<FoodEntryEntity>>
+
+    @Query("SELECT * FROM food_entries WHERE dateIso = :dateIso ORDER BY createdAt ASC")
+    fun observeFoodForDate(dateIso: String): Flow<List<FoodEntryEntity>>
+
+    @Query("SELECT * FROM food_entries ORDER BY dateIso DESC, createdAt ASC")
+    suspend fun getAllFoodOnce(): List<FoodEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFood(entry: FoodEntryEntity)
+
+    @Update
+    suspend fun updateFood(entry: FoodEntryEntity)
+
+    @Delete
+    suspend fun deleteFood(entry: FoodEntryEntity)
+
     // Clear all local user data
     @Query("DELETE FROM workout_sessions")
     suspend fun deleteAllSessions()
@@ -145,6 +164,9 @@ interface WorkoutDao {
     @Query("DELETE FROM exercise_links")
     suspend fun deleteAllExerciseLinks()
 
+    @Query("DELETE FROM food_entries")
+    suspend fun deleteAllFood()
+
     @Transaction
     suspend fun clearAllUserData() {
         deleteAllSessions()
@@ -153,5 +175,6 @@ interface WorkoutDao {
         deleteAllProfile()
         deleteAllDailySteps()
         deleteAllExerciseLinks()
+        deleteAllFood()
     }
 }

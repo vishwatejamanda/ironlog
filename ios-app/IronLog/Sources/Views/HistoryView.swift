@@ -7,18 +7,31 @@ struct HistoryView: View {
 
     @Query(sort: \WorkoutSession.createdAt, order: .forward) private var allSessions: [WorkoutSession]
     @Query(sort: \CardioEntry.createdAt, order: .forward) private var allCardio: [CardioEntry]
+    @Query(sort: \FoodEntry.createdAt, order: .forward) private var allFood: [FoodEntry]
+    @Query private var allDailySteps: [DailySteps]
+    @Query private var profiles: [UserProfile]
 
     @State private var currentMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var pickedDate = Date()
 
     private var pickedIso: String { IronLogFormat.isoFormatter.string(from: pickedDate) }
     private var loggedDates: Set<String> {
-        Set(allSessions.map(\.dateIso) + allCardio.map(\.dateIso))
+        Set(allSessions.map(\.dateIso) + allCardio.map(\.dateIso) + allFood.map(\.dateIso))
     }
 
     var body: some View {
         let pickedSessions = allSessions.filter { $0.dateIso == pickedIso }
         let pickedCardio = allCardio.filter { $0.dateIso == pickedIso }
+        let pickedFood = allFood.filter { $0.dateIso == pickedIso }
+        let pickedSteps = allDailySteps.first(where: { $0.dateIso == pickedIso })?.steps ?? 0
+        let pickedSummary = CalorieCalculator.buildDailySummary(
+            dateIso: pickedIso,
+            profile: profiles.first,
+            sessionsForDate: pickedSessions,
+            cardioForDate: pickedCardio,
+            dailySteps: pickedSteps,
+            foodForDate: pickedFood
+        )
 
         NavigationStack {
             ScrollView {
@@ -62,14 +75,50 @@ struct HistoryView: View {
                         }
                     }
 
-                    if pickedSessions.isEmpty && pickedCardio.isEmpty {
-                        Text("No workouts or cardio recorded on this date.")
+                    if !pickedSessions.isEmpty || !pickedCardio.isEmpty || !pickedFood.isEmpty || pickedSteps > 0 {
+                        HStack {
+                            Text("Burned: \(pickedSummary.totalActivityBurn) kcal")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(IronLogTheme.accentOchre)
+                            Spacer()
+                            Text("Intake: \(pickedSummary.totalFoodIntake) kcal")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(IronLogTheme.accentSteel)
+                            Spacer()
+                            let defText = pickedSummary.calorieDeficit >= 0
+                                ? "Deficit: \(pickedSummary.calorieDeficit)"
+                                : "Surplus: \(-pickedSummary.calorieDeficit)"
+                            Text("\(defText) kcal")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(IronLogTheme.accentPrimary)
+                        }
+                        .ironCard(background: IronLogTheme.surfaceElevated)
+                    }
+
+                    if pickedSessions.isEmpty && pickedCardio.isEmpty && pickedFood.isEmpty {
+                        Text("No workouts, cardio, or food recorded on this date.")
                             .font(.subheadline)
                             .foregroundStyle(IronLogTheme.textSecondary)
                     } else {
-                        ForEach(pickedCardio) { c in
+                        if !pickedFood.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("\(c.activityType) • \(c.durationMinutes) min")
+                                Text("Food Intake • \(pickedSummary.totalFoodIntake) kcal")
+                                    .font(.headline)
+                                    .foregroundStyle(IronLogTheme.accentOchre)
+                                ForEach(pickedFood) { f in
+                                    Text("• [\(f.mealCategory)] \(f.foodName) (\(f.totalCalories) kcal)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(IronLogTheme.textPrimary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .ironCard(borderColor: IronLogTheme.accentOchre.opacity(0.4))
+                            .onTapGesture { onOpenDateInEditor(pickedIso) }
+                        }
+                        ForEach(pickedCardio) { c in
+                            let kcal = CalorieCalculator.calculateCardioCalories(entry: c, bodyWeightKg: pickedSummary.bodyWeightKg)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(c.activityType) • \(c.durationMinutes) min • \(kcal) kcal")
                                     .font(.headline)
                                     .foregroundStyle(IronLogTheme.accentSteel)
                                 if c.distanceKm > 0 {
@@ -82,15 +131,19 @@ struct HistoryView: View {
                             .ironCard(borderColor: IronLogTheme.accentSteel.opacity(0.4))
                         }
                         ForEach(pickedSessions) { s in
+                            let sessKcal = s.exercises.reduce(0) {
+                                $0 + CalorieCalculator.calculateExerciseCalories(exerciseName: $1.exerciseName, sets: $1.sets, bodyWeightKg: pickedSummary.bodyWeightKg)
+                            }
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(s.workoutLabel)
+                                Text("\(s.workoutLabel) • \(sessKcal) kcal")
                                     .font(.headline)
                                     .foregroundStyle(IronLogTheme.accentPrimary)
                                 ForEach(s.exercises.sorted { $0.orderIndex < $1.orderIndex }) { ex in
                                     let line = ex.sets.sorted { $0.setNumber < $1.setNumber }
                                         .map { "\(IronLogFormat.num($0.weightKg))kg×\($0.reps)" }
                                         .joined(separator: ", ")
-                                    Text("• \(ex.exerciseName): \(line)")
+                                    let exKcal = CalorieCalculator.calculateExerciseCalories(exerciseName: ex.exerciseName, sets: ex.sets, bodyWeightKg: pickedSummary.bodyWeightKg)
+                                    Text("• \(ex.exerciseName): \(line) (\(exKcal) kcal)")
                                         .font(.subheadline)
                                         .foregroundStyle(IronLogTheme.textPrimary)
                                 }

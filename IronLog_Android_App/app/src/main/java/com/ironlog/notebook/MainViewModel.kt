@@ -43,6 +43,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { list -> list.associateBy { it.exerciseKey } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
+    val allFood: StateFlow<List<FoodEntryEntity>> = dao.observeAllFood()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _gymReminder = MutableStateFlow(ReminderPrefs.load(appContext, ReminderType.GYM))
     val gymReminder: StateFlow<ReminderConfig> = _gymReminder.asStateFlow()
 
@@ -115,9 +118,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logStepsAsWalkSession(dateIso: String, steps: Int) {
         if (steps <= 0) return
+        val weight = CalorieCalculator.resolveBodyWeight(userProfile.value)
         val distKm = ((steps * 0.00075) * 100.0).roundToInt() / 100.0
         val durationMin = (steps / 100.0).roundToInt().coerceAtLeast(5)
-        val calories = (steps * 0.04).roundToInt().coerceAtLeast(1)
+        val calories = CalorieCalculator.calculateStepsCalories(steps, weight)
         addCardio(
             dateIso = dateIso,
             activityType = "Walking",
@@ -342,6 +346,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         age: Int,
         heightCm: Double,
         weightKg: Double,
+        gender: String,
         dailyStepGoal: Int
     ) {
         viewModelScope.launch {
@@ -354,6 +359,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     age = age.coerceIn(0, 130),
                     heightCm = heightCm.coerceAtLeast(0.0),
                     weightKg = weightKg.coerceAtLeast(0.0),
+                    gender = gender,
                     dailyStepGoal = cleanGoal,
                     updatedAt = System.currentTimeMillis()
                 )
@@ -364,6 +370,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dao.upsertDailySteps(todayRow.copy(goalSteps = cleanGoal))
             }
         }
+    }
+
+    // Food & Calorie Intake Logs
+    fun addFoodEntry(
+        dateIso: String,
+        mealCategory: String,
+        foodType: String,
+        foodName: String,
+        quantity: Double,
+        unitLabel: String,
+        caloriesPerUnit: Int,
+        totalCalories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        notes: String = ""
+    ) {
+        if (foodName.isBlank()) return
+        viewModelScope.launch {
+            dao.insertFood(
+                FoodEntryEntity(
+                    dateIso = dateIso,
+                    mealCategory = mealCategory,
+                    foodType = foodType,
+                    foodName = foodName.trim(),
+                    quantity = quantity.coerceAtLeast(0.1),
+                    unitLabel = unitLabel.trim().ifEmpty { "serving" },
+                    caloriesPerUnit = caloriesPerUnit.coerceAtLeast(0),
+                    totalCalories = totalCalories.coerceAtLeast(0),
+                    proteinG = proteinG.coerceAtLeast(0.0),
+                    carbsG = carbsG.coerceAtLeast(0.0),
+                    fatG = fatG.coerceAtLeast(0.0),
+                    notes = notes.trim()
+                )
+            )
+        }
+    }
+
+    fun deleteFoodEntry(entry: FoodEntryEntity) {
+        viewModelScope.launch { dao.deleteFood(entry) }
     }
 
     fun saveDietPlan(
@@ -454,7 +500,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             cardio = dao.getAllCardioOnce(),
             profile = dao.getProfileOnce(),
             dailySteps = dao.getAllDailyStepsOnce(),
-            exerciseLinks = dao.getAllExerciseLinksOnce()
+            exerciseLinks = dao.getAllExerciseLinksOnce(),
+            foodEntries = dao.getAllFoodOnce()
         )
     }
 

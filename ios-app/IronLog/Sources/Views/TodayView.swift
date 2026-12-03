@@ -11,9 +11,12 @@ struct TodayView: View {
     @Query(sort: \CardioEntry.createdAt, order: .forward) private var allCardio: [CardioEntry]
     @Query private var profiles: [UserProfile]
     @Query private var allDailySteps: [DailySteps]
+    @Query(sort: \FoodEntry.createdAt, order: .forward) private var allFood: [FoodEntry]
 
     @State private var showNewSessionSheet = false
     @State private var showCardioSheet = false
+    @State private var showFoodSheet = false
+    @State private var foodSheetCategory: MealCategory = .breakfast
     @State private var showEditStepsAlert = false
     @State private var stepsDraft = ""
     @State private var guideExerciseName: String?
@@ -31,16 +34,53 @@ struct TodayView: View {
     private var cardioForDate: [CardioEntry] {
         allCardio.filter { $0.dateIso == vm.selectedDateIso }
     }
+    private var foodForDate: [FoodEntry] {
+        allFood.filter { $0.dateIso == vm.selectedDateIso }
+    }
+    private var stepsForSelectedDate: Int {
+        if vm.selectedDateIso == todayIso { return todaySteps }
+        return allDailySteps.first(where: { $0.dateIso == vm.selectedDateIso })?.steps ?? 0
+    }
+    private var dailySummary: DailyCalorieSummary {
+        CalorieCalculator.buildDailySummary(
+            dateIso: vm.selectedDateIso,
+            profile: userProfile,
+            sessionsForDate: sessionsForDate,
+            cardioForDate: cardioForDate,
+            dailySteps: stepsForSelectedDate,
+            foodForDate: foodForDate
+        )
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
                     headerBar
+                    DailyCalorieSummaryBanner(
+                        summary: dailySummary,
+                        dailyCalorieGoal: userProfile?.dailyCalorieGoal ?? 0,
+                        onAddFood: {
+                            foodSheetCategory = .breakfast
+                            showFoodSheet = true
+                        },
+                        onLogCardio: { showCardioSheet = true }
+                    )
                     if vm.selectedDateIso == todayIso {
                         stepsCard
                         reminderBanner
                     }
+
+                    FoodLogSectionCard(
+                        foodForDate: foodForDate,
+                        onAddFoodForCategory: { cat in
+                            foodSheetCategory = cat
+                            showFoodSheet = true
+                        },
+                        onDeleteFood: { entry in
+                            vm.deleteFood(entry, context: modelContext)
+                        }
+                    )
 
                     if sessionsForDate.isEmpty && cardioForDate.isEmpty {
                         emptyDayCard
@@ -83,6 +123,24 @@ struct TodayView: View {
                         inclinePercent: inc,
                         steps: steps,
                         calories: cal,
+                        notes: notes,
+                        context: modelContext
+                    )
+                }
+            }
+            .sheet(isPresented: $showFoodSheet) {
+                FoodLogSheet(initialCategory: foodSheetCategory) { cat, fType, fName, qty, unit, kcal, p, c, f, notes in
+                    vm.addFood(
+                        dateIso: vm.selectedDateIso,
+                        mealCategory: cat,
+                        foodType: fType,
+                        foodName: fName,
+                        quantity: qty,
+                        unitLabel: unit,
+                        caloriesPerUnit: kcal,
+                        proteinG: p,
+                        carbsG: c,
+                        fatG: f,
                         notes: notes,
                         context: modelContext
                     )

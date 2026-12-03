@@ -209,6 +209,7 @@ final class IronLogViewModel {
         age: Int,
         heightCm: Double,
         weightKg: Double,
+        gender: String = "Male",
         stepGoal: Int,
         context: ModelContext
     ) {
@@ -217,8 +218,50 @@ final class IronLogViewModel {
         profile.age = min(max(age, 0), 130)
         profile.heightCm = max(0.0, heightCm)
         profile.weightKg = max(0.0, weightKg)
+        profile.gender = gender.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Male" : gender
         profile.dailyStepGoal = max(500, stepGoal)
         profile.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        try? context.save()
+    }
+
+    func addFood(
+        dateIso: String,
+        mealCategory: String,
+        foodType: String,
+        foodName: String,
+        quantity: Double,
+        unitLabel: String,
+        caloriesPerUnit: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        notes: String = "",
+        context: ModelContext
+    ) {
+        let cleanName = foodName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { return }
+        let qty = max(0.1, quantity)
+        let totalKcal = max(0, Int((Double(max(0, caloriesPerUnit)) * qty).rounded()))
+        let entry = FoodEntry(
+            dateIso: dateIso,
+            mealCategory: mealCategory,
+            foodType: foodType,
+            foodName: cleanName,
+            quantity: qty,
+            unitLabel: unitLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "serving" : unitLabel,
+            caloriesPerUnit: max(0, caloriesPerUnit),
+            totalCalories: totalKcal,
+            proteinG: max(0.0, proteinG * qty),
+            carbsG: max(0.0, carbsG * qty),
+            fatG: max(0.0, fatG * qty),
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        context.insert(entry)
+        try? context.save()
+    }
+
+    func deleteFood(_ entry: FoodEntry, context: ModelContext) {
+        context.delete(entry)
         try? context.save()
     }
 
@@ -289,6 +332,7 @@ final class IronLogViewModel {
         ((try? context.fetch(FetchDescriptor<UserProfile>())) ?? []).forEach { context.delete($0) }
         ((try? context.fetch(FetchDescriptor<DailySteps>())) ?? []).forEach { context.delete($0) }
         ((try? context.fetch(FetchDescriptor<ExerciseLink>())) ?? []).forEach { context.delete($0) }
+        ((try? context.fetch(FetchDescriptor<FoodEntry>())) ?? []).forEach { context.delete($0) }
         try? context.save()
 
         if keepDefaultSplit {

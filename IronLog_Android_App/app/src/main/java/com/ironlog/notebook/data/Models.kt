@@ -122,6 +122,7 @@ data class UserProfileEntity(
     val age: Int = 0,
     val heightCm: Double = 0.0,
     val weightKg: Double = 0.0,
+    val gender: String = "Male",
     val dailyStepGoal: Int = 8000,
     val dailyCalorieGoal: Int = 0,
     val dailyProteinGoalG: Int = 0,
@@ -146,4 +147,22 @@ data class ExerciseLinkEntity(
     @PrimaryKey val exerciseKey: String,
     val customUrl: String,
     val label: String = "Custom Video / Guide"
+)
+
+@Entity(tableName = "food_entries", indices = [Index("dateIso")])
+data class FoodEntryEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val dateIso: String, // YYYY-MM-DD
+    val mealCategory: String = "Breakfast", // Breakfast, Lunch, Dinner, Snack, Extra
+    val foodType: String = "Fruits", // Fruits, Carbs, Curry, Protein, Vegetables, Drinks, Snacks & Extra, Custom
+    val foodName: String,
+    val quantity: Double = 1.0,
+    val unitLabel: String = "serving",
+    val caloriesPerUnit: Int = 0,
+    val totalCalories: Int = 0,
+    val proteinG: Double = 0.0,
+    val carbsG: Double = 0.0,
+    val fatG: Double = 0.0,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
 )

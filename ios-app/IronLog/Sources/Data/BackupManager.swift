@@ -3,7 +3,7 @@ import SwiftData
 
 struct IronLogBackupPayload: Codable, Sendable {
     var app: String = "IronLog"
-    var version: Int = 3
+    var version: Int = 4
     var exportedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     var sessions: [SessionDTO] = []
     var splits: [SplitDayDTO] = []
@@ -11,6 +11,7 @@ struct IronLogBackupPayload: Codable, Sendable {
     var profile: ProfileDTO?
     var dailySteps: [DailyStepsDTO] = []
     var exerciseLinks: [ExerciseLinkDTO] = []
+    var foodEntries: [FoodDTO] = []
 
     struct SessionDTO: Codable, Sendable {
         var id: String
@@ -70,6 +71,7 @@ struct IronLogBackupPayload: Codable, Sendable {
         var age: Int
         var heightCm: Double
         var weightKg: Double
+        var gender: String?
         var dailyStepGoal: Int
         var dailyCalorieGoal: Int
         var dailyProteinGoalG: Int
@@ -92,6 +94,23 @@ struct IronLogBackupPayload: Codable, Sendable {
         var customUrl: String
         var label: String
     }
+
+    struct FoodDTO: Codable, Sendable {
+        var id: String
+        var dateIso: String
+        var mealCategory: String
+        var foodType: String
+        var foodName: String
+        var quantity: Double
+        var unitLabel: String
+        var caloriesPerUnit: Int
+        var totalCalories: Int
+        var proteinG: Double
+        var carbsG: Double
+        var fatG: Double
+        var notes: String
+        var createdAt: Int64
+    }
 }
 
 enum BackupManager {
@@ -103,6 +122,7 @@ enum BackupManager {
         let profiles = (try? context.fetch(FetchDescriptor<UserProfile>())) ?? []
         let dailySteps = (try? context.fetch(FetchDescriptor<DailySteps>())) ?? []
         let links = (try? context.fetch(FetchDescriptor<ExerciseLink>())) ?? []
+        let foods = (try? context.fetch(FetchDescriptor<FoodEntry>())) ?? []
 
         let sessionDTOs = sessions.map { s in
             IronLogBackupPayload.SessionDTO(
@@ -169,6 +189,7 @@ enum BackupManager {
                 age: p.age,
                 heightCm: p.heightCm,
                 weightKg: p.weightKg,
+                gender: p.gender,
                 dailyStepGoal: p.dailyStepGoal,
                 dailyCalorieGoal: p.dailyCalorieGoal,
                 dailyProteinGoalG: p.dailyProteinGoalG,
@@ -198,6 +219,24 @@ enum BackupManager {
                     exerciseKey: $0.exerciseKey,
                     customUrl: $0.customUrl,
                     label: $0.label
+                )
+            },
+            foodEntries: foods.map {
+                IronLogBackupPayload.FoodDTO(
+                    id: $0.id,
+                    dateIso: $0.dateIso,
+                    mealCategory: $0.mealCategory,
+                    foodType: $0.foodType,
+                    foodName: $0.foodName,
+                    quantity: $0.quantity,
+                    unitLabel: $0.unitLabel,
+                    caloriesPerUnit: $0.caloriesPerUnit,
+                    totalCalories: $0.totalCalories,
+                    proteinG: $0.proteinG,
+                    carbsG: $0.carbsG,
+                    fatG: $0.fatG,
+                    notes: $0.notes,
+                    createdAt: $0.createdAt
                 )
             }
         )
@@ -292,6 +331,7 @@ enum BackupManager {
                     age: pDTO.age,
                     heightCm: pDTO.heightCm,
                     weightKg: pDTO.weightKg,
+                    gender: pDTO.gender ?? "Male",
                     dailyStepGoal: pDTO.dailyStepGoal,
                     dailyCalorieGoal: pDTO.dailyCalorieGoal,
                     dailyProteinGoalG: pDTO.dailyProteinGoalG,
@@ -310,6 +350,27 @@ enum BackupManager {
 
         for link in payload.exerciseLinks {
             context.insert(ExerciseLink(exerciseKey: link.exerciseKey, customUrl: link.customUrl, label: link.label))
+        }
+
+        for f in payload.foodEntries {
+            context.insert(
+                FoodEntry(
+                    id: f.id,
+                    dateIso: f.dateIso,
+                    mealCategory: f.mealCategory,
+                    foodType: f.foodType,
+                    foodName: f.foodName,
+                    quantity: f.quantity,
+                    unitLabel: f.unitLabel,
+                    caloriesPerUnit: f.caloriesPerUnit,
+                    totalCalories: f.totalCalories,
+                    proteinG: f.proteinG,
+                    carbsG: f.carbsG,
+                    fatG: f.fatG,
+                    notes: f.notes,
+                    createdAt: f.createdAt
+                )
+            )
         }
 
         try context.save()

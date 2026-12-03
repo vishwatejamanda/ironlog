@@ -10,11 +10,12 @@ object BackupManager {
         cardio: List<CardioEntryEntity> = emptyList(),
         profile: UserProfileEntity? = null,
         dailySteps: List<DailyStepsEntity> = emptyList(),
-        exerciseLinks: List<ExerciseLinkEntity> = emptyList()
+        exerciseLinks: List<ExerciseLinkEntity> = emptyList(),
+        foodEntries: List<FoodEntryEntity> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("app", "IronLog")
-        root.put("version", 3)
+        root.put("version", 4)
         root.put("exportedAt", System.currentTimeMillis())
 
         val sessionsArr = JSONArray()
@@ -97,6 +98,7 @@ object BackupManager {
                 put("age", profile.age)
                 put("heightCm", profile.heightCm)
                 put("weightKg", profile.weightKg)
+                put("gender", profile.gender)
                 put("dailyStepGoal", profile.dailyStepGoal)
                 put("dailyCalorieGoal", profile.dailyCalorieGoal)
                 put("dailyProteinGoalG", profile.dailyProteinGoalG)
@@ -127,6 +129,27 @@ object BackupManager {
             })
         }
         root.put("exerciseLinks", linksArr)
+
+        val foodArr = JSONArray()
+        foodEntries.forEach { f ->
+            foodArr.put(JSONObject().apply {
+                put("id", f.id)
+                put("dateIso", f.dateIso)
+                put("mealCategory", f.mealCategory)
+                put("foodType", f.foodType)
+                put("foodName", f.foodName)
+                put("quantity", f.quantity)
+                put("unitLabel", f.unitLabel)
+                put("caloriesPerUnit", f.caloriesPerUnit)
+                put("totalCalories", f.totalCalories)
+                put("proteinG", f.proteinG)
+                put("carbsG", f.carbsG)
+                put("fatG", f.fatG)
+                put("notes", f.notes)
+                put("createdAt", f.createdAt)
+            })
+        }
+        root.put("foodEntries", foodArr)
 
         return root.toString(2)
     }
@@ -221,6 +244,7 @@ object BackupManager {
                     age = pObj.optInt("age", 0),
                     heightCm = pObj.optDouble("heightCm", 0.0),
                     weightKg = pObj.optDouble("weightKg", 0.0),
+                    gender = pObj.optString("gender", "Male"),
                     dailyStepGoal = pObj.optInt("dailyStepGoal", 8000),
                     dailyCalorieGoal = pObj.optInt("dailyCalorieGoal", 0),
                     dailyProteinGoalG = pObj.optInt("dailyProteinGoalG", 0),
@@ -251,6 +275,28 @@ object BackupManager {
                     exerciseKey = lObj.getString("exerciseKey"),
                     customUrl = lObj.getString("customUrl"),
                     label = lObj.optString("label", "Custom Video / Guide")
+                )
+            )
+        }
+        val foodArr = root.optJSONArray("foodEntries") ?: JSONArray()
+        for (i in 0 until foodArr.length()) {
+            val fObj = foodArr.getJSONObject(i)
+            dao.insertFood(
+                FoodEntryEntity(
+                    id = fObj.getString("id"),
+                    dateIso = fObj.getString("dateIso"),
+                    mealCategory = fObj.optString("mealCategory", "Breakfast"),
+                    foodType = fObj.optString("foodType", "Fruits"),
+                    foodName = fObj.getString("foodName"),
+                    quantity = fObj.optDouble("quantity", 1.0),
+                    unitLabel = fObj.optString("unitLabel", "serving"),
+                    caloriesPerUnit = fObj.optInt("caloriesPerUnit", 0),
+                    totalCalories = fObj.optInt("totalCalories", 0),
+                    proteinG = fObj.optDouble("proteinG", 0.0),
+                    carbsG = fObj.optDouble("carbsG", 0.0),
+                    fatG = fObj.optDouble("fatG", 0.0),
+                    notes = fObj.optString("notes", ""),
+                    createdAt = fObj.optLong("createdAt", System.currentTimeMillis())
                 )
             )
         }

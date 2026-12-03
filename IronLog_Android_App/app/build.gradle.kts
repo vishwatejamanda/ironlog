@@ -55,4 +55,6 @@ dependencies {
 
     // JSON Serialization for Backup Export/Import
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+
+    testImplementation("junit:junit:4.13.2")
 }

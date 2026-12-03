@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ironlog.notebook.MainViewModel
+import com.ironlog.notebook.data.CalorieCalculator
 import com.ironlog.notebook.ui.theme.*
 import java.time.LocalDate
 import java.time.YearMonth
@@ -32,19 +33,44 @@ fun HistoryScreen(
 ) {
     val allSessions by vm.allSessions.collectAsState()
     val allCardio by vm.allCardio.collectAsState()
+    val allFood by vm.allFood.collectAsState()
+    val allDailySteps by vm.allDailySteps.collectAsState()
+    val userProfile by vm.userProfile.collectAsState()
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var pickedDate by remember { mutableStateOf(LocalDate.now()) }
 
-    val datesWithWorkouts = remember(allSessions, allCardio) {
-        allSessions.map { it.session.dateIso }.toSet() + allCardio.map { it.dateIso }.toSet()
+    val datesWithWorkouts = remember(allSessions, allCardio, allFood) {
+        allSessions.map { it.session.dateIso }.toSet() +
+            allCardio.map { it.dateIso }.toSet() +
+            allFood.map { it.dateIso }.toSet()
     }
 
-    val pickedSessions = remember(allSessions, pickedDate) {
-        allSessions.filter { it.session.dateIso == pickedDate.toString() }
+    val pickedIso = pickedDate.toString()
+    val pickedSessions = remember(allSessions, pickedIso) {
+        allSessions.filter { it.session.dateIso == pickedIso }
     }
 
-    val pickedCardio = remember(allCardio, pickedDate) {
-        allCardio.filter { it.dateIso == pickedDate.toString() }
+    val pickedCardio = remember(allCardio, pickedIso) {
+        allCardio.filter { it.dateIso == pickedIso }
+    }
+
+    val pickedFood = remember(allFood, pickedIso) {
+        allFood.filter { it.dateIso == pickedIso }
+    }
+
+    val pickedSteps = remember(allDailySteps, pickedIso) {
+        allDailySteps.firstOrNull { it.dateIso == pickedIso }?.steps ?: 0
+    }
+
+    val pickedSummary = remember(pickedIso, userProfile, pickedSessions, pickedCardio, pickedSteps, pickedFood) {
+        CalorieCalculator.buildDailySummary(
+            dateIso = pickedIso,
+            profile = userProfile,
+            sessionsForDate = pickedSessions,
+            cardioForDate = pickedCardio,
+            dailySteps = pickedSteps,
+            foodForDate = pickedFood
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -179,12 +205,51 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 20.dp)
         ) {
-            if (pickedSessions.isEmpty() && pickedCardio.isEmpty()) {
+            if (pickedSessions.isNotEmpty() || pickedCardio.isNotEmpty() || pickedFood.isNotEmpty() || pickedSteps > 0) {
                 item {
-                    Text("No workouts or cardio recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Surface(
+                        color = SurfaceElevated,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Burned: ${pickedSummary.totalActivityBurn} kcal", style = MaterialTheme.typography.labelMedium, color = AccentOchre)
+                            Text("Intake: ${pickedSummary.totalFoodIntake} kcal", style = MaterialTheme.typography.labelMedium, color = AccentSteel)
+                            val defLabel = if (pickedSummary.calorieDeficit >= 0) "Deficit: ${pickedSummary.calorieDeficit}" else "Surplus: ${-pickedSummary.calorieDeficit}"
+                            Text("$defLabel kcal", style = MaterialTheme.typography.labelMedium, color = AccentPrimary)
+                        }
+                    }
+                }
+            }
+
+            if (pickedSessions.isEmpty() && pickedCardio.isEmpty() && pickedFood.isEmpty()) {
+                item {
+                    Text("No workouts, cardio, or food recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
+                if (pickedFood.isNotEmpty()) {
+                    item {
+                        Surface(
+                            color = SurfaceDark,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, AccentOchre.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenDateInEditor(pickedDate.toString()) }
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Food Intake • ${pickedSummary.totalFoodIntake} kcal", fontWeight = FontWeight.SemiBold, color = AccentOchre)
+                                pickedFood.forEach { f ->
+                                    Text("• [${f.mealCategory}] ${f.foodName} (${f.totalCalories} kcal)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
                 items(pickedCardio) { c ->
+                    val kcal = CalorieCalculator.calculateCardioCalories(c, pickedSummary.bodyWeightKg)
                     Surface(
                         color = SurfaceDark,
                         shape = RoundedCornerShape(12.dp),
@@ -192,12 +257,11 @@ fun HistoryScreen(
                         modifier = Modifier.fillMaxWidth().clickable { onOpenDateInEditor(pickedDate.toString()) }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${c.activityType} • ${c.durationMinutes} min", fontWeight = FontWeight.SemiBold, color = AccentSteel)
+                            Text("${c.activityType} • ${c.durationMinutes} min • $kcal kcal", fontWeight = FontWeight.SemiBold, color = AccentSteel)
                             val details = buildList {
                                 if (c.distanceKm > 0) add("${formatNum(c.distanceKm)} km")
                                 if (c.inclinePercent > 0) add("${formatNum(c.inclinePercent)}% incline")
                                 if (c.steps > 0) add("${c.steps} steps")
-                                if (c.calories > 0) add("${c.calories} kcal")
                             }.joinToString(" · ")
                             if (details.isNotEmpty()) {
                                 Text(details, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
@@ -209,6 +273,9 @@ fun HistoryScreen(
                     }
                 }
                 items(pickedSessions) { sb ->
+                    val sessKcal = sb.exercises.sumOf {
+                        CalorieCalculator.calculateExerciseCalories(it.exercise.exerciseName, it.sets, pickedSummary.bodyWeightKg)
+                    }
                     Surface(
                         color = SurfaceDark,
                         shape = RoundedCornerShape(12.dp),
@@ -216,11 +283,12 @@ fun HistoryScreen(
                         modifier = Modifier.fillMaxWidth().clickable { onOpenDateInEditor(pickedDate.toString()) }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(sb.session.workoutLabel, fontWeight = FontWeight.SemiBold, color = AccentPrimary)
+                            Text("${sb.session.workoutLabel} • $sessKcal kcal", fontWeight = FontWeight.SemiBold, color = AccentPrimary)
                             sb.exercises.sortedBy { it.exercise.orderIndex }.forEach { ex ->
                                 val setsLine = ex.sets.sortedBy { it.setNumber }
                                     .joinToString(", ") { "${formatNum(it.weightKg)}kg×${it.reps}" }
-                                Text("• ${ex.exercise.exerciseName}: $setsLine", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                val exKcal = CalorieCalculator.calculateExerciseCalories(ex.exercise.exerciseName, ex.sets, pickedSummary.bodyWeightKg)
+                                Text("• ${ex.exercise.exerciseName}: $setsLine ($exKcal kcal)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                             }
                             if (sb.session.notes.isNotBlank()) {
                                 Text("Note: ${sb.session.notes}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)

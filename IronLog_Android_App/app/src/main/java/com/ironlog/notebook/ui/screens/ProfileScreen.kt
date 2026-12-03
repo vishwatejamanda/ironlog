@@ -43,6 +43,7 @@ fun ProfileScreen(vm: MainViewModel) {
     var ageText by remember(profile) { mutableStateOf(if ((profile?.age ?: 0) > 0) profile!!.age.toString() else "") }
     var heightText by remember(profile) { mutableStateOf(if ((profile?.heightCm ?: 0.0) > 0) formatNum(profile!!.heightCm) else "") }
     var weightText by remember(profile) { mutableStateOf(if ((profile?.weightKg ?: 0.0) > 0) formatNum(profile!!.weightKg) else "") }
+    var gender by remember(profile) { mutableStateOf(profile?.gender?.ifBlank { "Male" } ?: "Male") }
     var stepGoalText by remember(profile) { mutableStateOf((profile?.dailyStepGoal ?: 8000).toString()) }
 
     // Diet drafts
@@ -180,6 +181,17 @@ fun ProfileScreen(vm: MainViewModel) {
                         )
                     }
 
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Male", "Female", "Other").forEach { g ->
+                            FilterChip(
+                                selected = gender == g,
+                                onClick = { gender = g },
+                                label = { Text(g, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = stepGoalText,
                         onValueChange = { stepGoalText = it },
@@ -197,6 +209,7 @@ fun ProfileScreen(vm: MainViewModel) {
                                 age = ageText.toIntOrNull() ?: 0,
                                 heightCm = heightText.toDoubleOrNull() ?: 0.0,
                                 weightKg = weightText.toDoubleOrNull() ?: 0.0,
+                                gender = gender,
                                 dailyStepGoal = stepGoalText.toIntOrNull() ?: 8000
                             )
                             Toast.makeText(context, "Profile saved locally", Toast.LENGTH_SHORT).show()

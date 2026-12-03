@@ -6,6 +6,8 @@ struct ProgressViewScreen: View {
     @Query private var allSessions: [WorkoutSession]
     @Query private var allCardio: [CardioEntry]
     @Query private var allDailySteps: [DailySteps]
+    @Query private var allFood: [FoodEntry]
+    @Query private var profiles: [UserProfile]
     @State private var selectedExercise = ""
 
     private var todayIso: String { IronLogFormat.todayIso() }
@@ -33,6 +35,14 @@ struct ProgressViewScreen: View {
         let totalSets = allSessions.reduce(0) { $0 + $1.exercises.reduce(0) { $0 + $1.sets.count } }
         let totalDist = allCardio.reduce(0.0) { $0 + $1.distanceKm }
         let totalSteps = allDailySteps.reduce(0) { $0 + $1.steps }
+        let todaySummary = CalorieCalculator.buildDailySummary(
+            dateIso: todayIso,
+            profile: profiles.first,
+            sessionsForDate: allSessions.filter { $0.dateIso == todayIso },
+            cardioForDate: allCardio.filter { $0.dateIso == todayIso },
+            dailySteps: todayStepsCount,
+            foodForDate: allFood.filter { $0.dateIso == todayIso }
+        )
 
         NavigationStack {
             ScrollView {
@@ -46,7 +56,12 @@ struct ProgressViewScreen: View {
                         statCard("TOTAL SETS", "\(totalSets)")
                         statCard("TODAY'S STEPS", "\(todayStepsCount)")
                         statCard("WALK / RUN DIST", "\(IronLogFormat.num(totalDist)) km")
+                        statCard("TODAY BURNED", "\(todaySummary.totalActivityBurn) kcal")
+                        statCard("TODAY INTAKE", "\(todaySummary.totalFoodIntake) kcal")
                     }
+
+                    let defTitle = todaySummary.calorieDeficit >= 0 ? "TODAY DEFICIT" : "TODAY SURPLUS"
+                    statCard(defTitle, "\(abs(todaySummary.calorieDeficit)) kcal (Out \(todaySummary.totalEnergyOut) − In \(todaySummary.totalFoodIntake))")
 
                     if totalSteps > 0 {
                         statCard("TOTAL LOGGED STEPS", "\(totalSteps) steps (\(allDailySteps.count) days)")

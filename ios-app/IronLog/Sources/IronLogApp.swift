@@ -15,7 +15,8 @@ struct IronLogApp: App {
             CardioEntry.self,
             UserProfile.self,
             DailySteps.self,
-            ExerciseLink.self
+            ExerciseLink.self,
+            FoodEntry.self
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         do {

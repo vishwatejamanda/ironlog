@@ -18,7 +18,8 @@ final class IronLogTests: XCTestCase {
             CardioEntry.self,
             UserProfile.self,
             DailySteps.self,
-            ExerciseLink.self
+            ExerciseLink.self,
+            FoodEntry.self
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         container = try ModelContainer(for: schema, configurations: [config])
@@ -120,5 +121,45 @@ final class IronLogTests: XCTestCase {
         let links = try context.fetch(FetchDescriptor<ExerciseLink>())
         XCTAssertEqual(links.first?.customUrl, "https://youtube.com/watch?v=123")
         XCTAssertEqual(links.first?.exerciseKey, "barbell squat")
+    }
+
+    func testCalorieCalculatorAndFoodLogSummary() throws {
+        let profile = UserProfile(age: 25, heightCm: 175.0, weightKg: 70.0, gender: "Male")
+        XCTAssertEqual(CalorieCalculator.calculateBmr(profile), 1674)
+
+        viewModel.addFood(
+            dateIso: "2026-12-03",
+            mealCategory: "Breakfast",
+            foodType: "Protein",
+            foodName: "Whole Egg (Boiled)",
+            quantity: 2.0,
+            unitLabel: "1 large (50g)",
+            caloriesPerUnit: 78,
+            proteinG: 6.3,
+            carbsG: 0.6,
+            fatG: 5.3,
+            context: context
+        )
+        let foods = try context.fetch(FetchDescriptor<FoodEntry>())
+        XCTAssertEqual(foods.count, 1)
+        XCTAssertEqual(foods.first?.totalCalories, 156)
+
+        let summary = CalorieCalculator.buildDailySummary(
+            dateIso: "2026-12-03",
+            profile: profile,
+            sessionsForDate: [],
+            cardioForDate: [],
+            dailySteps: 5000,
+            foodForDate: foods
+        )
+        XCTAssertEqual(summary.totalFoodIntake, 156)
+        XCTAssertEqual(summary.extraStepsBurn, 200)
+        XCTAssertEqual(summary.calorieDeficit, summary.totalEnergyOut - 156)
+    }
+
+    func testFoodCatalogSearch() {
+        let results = FoodCatalog.search(query: "banana", type: .fruits)
+        XCTAssertFalse(results.isEmpty)
+        XCTAssertTrue(results.first?.name.lowercased().hasPrefix("banana") == true)
     }
 }

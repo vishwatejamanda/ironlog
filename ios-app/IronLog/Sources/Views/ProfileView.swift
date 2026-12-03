@@ -11,6 +11,7 @@ struct ProfileView: View {
     @State private var ageText = ""
     @State private var heightText = ""
     @State private var weightText = ""
+    @State private var gender = "Male"
     @State private var stepGoalText = "8000"
 
     @State private var caloriesText = ""
@@ -126,6 +127,12 @@ struct ProfileView: View {
                 TextField("Weight (kg)", text: $weightText).keyboardType(.decimalPad)
                     .padding(10).background(IronLogTheme.bgBlack).clipShape(RoundedRectangle(cornerRadius: 8))
             }
+            Picker("Gender", selection: $gender) {
+                Text("Male").tag("Male")
+                Text("Female").tag("Female")
+                Text("Other").tag("Other")
+            }
+            .pickerStyle(.segmented)
             TextField("Daily Step Goal", text: $stepGoalText).keyboardType(.numberPad)
                 .padding(10).background(IronLogTheme.bgBlack).clipShape(RoundedRectangle(cornerRadius: 8))
             Button("Save Profile") {
@@ -134,6 +141,7 @@ struct ProfileView: View {
                     age: Int(ageText) ?? 0,
                     heightCm: Double(heightText) ?? 0,
                     weightKg: Double(weightText) ?? 0,
+                    gender: gender,
                     stepGoal: Int(stepGoalText) ?? 8000,
                     context: modelContext
                 )
@@ -305,6 +313,7 @@ struct ProfileView: View {
         ageText = p.age > 0 ? "\(p.age)" : ""
         heightText = p.heightCm > 0 ? IronLogFormat.num(p.heightCm) : ""
         weightText = p.weightKg > 0 ? IronLogFormat.num(p.weightKg) : ""
+        gender = p.gender.isEmpty ? "Male" : p.gender
         stepGoalText = "\(p.dailyStepGoal)"
         caloriesText = p.dailyCalorieGoal > 0 ? "\(p.dailyCalorieGoal)" : ""
         proteinText = p.dailyProteinGoalG > 0 ? "\(p.dailyProteinGoalG)" : ""

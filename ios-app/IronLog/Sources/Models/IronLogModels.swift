@@ -178,6 +178,7 @@ final class UserProfile {
     var age: Int
     var heightCm: Double
     var weightKg: Double
+    var gender: String
     var dailyStepGoal: Int
     var dailyCalorieGoal: Int
     var dailyProteinGoalG: Int
@@ -194,6 +195,7 @@ final class UserProfile {
         age: Int = 0,
         heightCm: Double = 0.0,
         weightKg: Double = 0.0,
+        gender: String = "Male",
         dailyStepGoal: Int = 8000,
         dailyCalorieGoal: Int = 0,
         dailyProteinGoalG: Int = 0,
@@ -209,6 +211,7 @@ final class UserProfile {
         self.age = age
         self.heightCm = heightCm
         self.weightKg = weightKg
+        self.gender = gender
         self.dailyStepGoal = dailyStepGoal
         self.dailyCalorieGoal = dailyCalorieGoal
         self.dailyProteinGoalG = dailyProteinGoalG
@@ -266,6 +269,56 @@ final class ExerciseLink {
         self.exerciseKey = exerciseKey
         self.customUrl = customUrl
         self.label = label
+    }
+}
+
+@Model
+final class FoodEntry {
+    @Attribute(.unique) var id: String
+    var dateIso: String
+    var mealCategory: String
+    var foodType: String
+    var foodName: String
+    var quantity: Double
+    var unitLabel: String
+    var caloriesPerUnit: Int
+    var totalCalories: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+    var notes: String
+    var createdAt: Int64
+
+    init(
+        id: String = UUID().uuidString,
+        dateIso: String,
+        mealCategory: String = "Breakfast",
+        foodType: String = "Fruits",
+        foodName: String,
+        quantity: Double = 1.0,
+        unitLabel: String = "serving",
+        caloriesPerUnit: Int = 0,
+        totalCalories: Int = 0,
+        proteinG: Double = 0.0,
+        carbsG: Double = 0.0,
+        fatG: Double = 0.0,
+        notes: String = "",
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.id = id
+        self.dateIso = dateIso
+        self.mealCategory = mealCategory
+        self.foodType = foodType
+        self.foodName = foodName
+        self.quantity = quantity
+        self.unitLabel = unitLabel
+        self.caloriesPerUnit = caloriesPerUnit
+        self.totalCalories = totalCalories
+        self.proteinG = proteinG
+        self.carbsG = carbsG
+        self.fatG = fatG
+        self.notes = notes
+        self.createdAt = createdAt
     }
 }
 
