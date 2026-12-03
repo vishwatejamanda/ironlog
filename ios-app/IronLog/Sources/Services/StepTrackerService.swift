@@ -2,10 +2,31 @@ import CoreMotion
 import Foundation
 import Observation
 
+private final class PedometerBox: @unchecked Sendable {
+    private let pedometer = CMPedometer()
+
+    func start(from startOfDay: Date, onSteps: @escaping @Sendable (Int) -> Void) {
+        pedometer.queryPedometerData(from: startOfDay, to: Date()) { data, _ in
+            if let steps = data?.numberOfSteps.intValue {
+                onSteps(steps)
+            }
+        }
+        pedometer.startUpdates(from: startOfDay) { data, _ in
+            if let steps = data?.numberOfSteps.intValue {
+                onSteps(steps)
+            }
+        }
+    }
+
+    func stop() {
+        pedometer.stopUpdates()
+    }
+}
+
 @Observable
 @MainActor
 final class StepTrackerService {
-    private let pedometer = CMPedometer()
+    private let box = PedometerBox()
     private(set) var isTrackingActive = false
     private(set) var todayHardwareSteps = 0
 
@@ -25,16 +46,7 @@ final class StepTrackerService {
         let startOfDay = Calendar.current.startOfDay(for: Date())
         isTrackingActive = true
 
-        pedometer.queryPedometerData(from: startOfDay, to: Date()) { [weak self] data, _ in
-            guard let steps = data?.numberOfSteps.intValue else { return }
-            Task { @MainActor in
-                self?.todayHardwareSteps = steps
-                onStepsUpdated(steps)
-            }
-        }
-
-        pedometer.startUpdates(from: startOfDay) { [weak self] data, _ in
-            guard let steps = data?.numberOfSteps.intValue else { return }
+        box.start(from: startOfDay) { [weak self] steps in
             Task { @MainActor in
                 self?.todayHardwareSteps = steps
                 onStepsUpdated(steps)
@@ -44,7 +56,7 @@ final class StepTrackerService {
 
     func stopTracking() {
         if isTrackingActive {
-            pedometer.stopUpdates()
+            box.stop()
             isTrackingActive = false
         }
     }
