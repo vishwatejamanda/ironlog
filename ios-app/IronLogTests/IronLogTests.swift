@@ -194,18 +194,18 @@ final class IronLogTests: XCTestCase {
         XCTAssertTrue(story.contains(where: { $0.phase == "End of Day" && $0.text.contains("4000 steps") }))
     }
 
-    func testSleepEngineBuildSessionAndScore() {
+    func testSleepEngineAnalyzeOvernightSignals() {
         let startMs: Int64 = 1_700_000_000_000
         let endMs = startMs + 8 * 3600 * 1000 // 8 hours
-        let result = SleepEngine.buildSession(
-            dateIso: "2026-12-03",
-            bedtimeMillis: startMs,
-            wakeMillis: endMs,
-            signals: [],
-            targetSleepHours: 8.0,
-            source: "Manual"
+        let session = SleepEngine.analyzeOvernightSignals(
+            wakeDateIso: "2026-12-03",
+            scheduledBedtimeMillis: startMs,
+            scheduledWakeMillis: endMs,
+            sleepGoalMinutes: 480,
+            signals: []
         )
-        XCTAssertEqual(result.session.totalDurationMin, 480)
-        XCTAssertGreaterThanOrEqual(result.session.sleepScore, 80)
+        XCTAssertEqual(session.dateIso, "2026-12-03")
+        XCTAssertGreaterThan(session.totalSleepMinutes, 400)
+        XCTAssertGreaterThanOrEqual(session.sleepScore, 80)
     }
 }
