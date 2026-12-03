@@ -3,8 +3,9 @@ import SwiftUI
 
 enum NavTab: String, CaseIterable, Identifiable {
     case today = "Today"
+    case food = "Food"
     case history = "History"
-    case progress = "Progress"
+    case progress = "Stats"
     case split = "Split"
     case profile = "Profile"
 
@@ -12,6 +13,7 @@ enum NavTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .today: return "square.and.pencil"
+        case .food: return "fork.knife"
         case .history: return "calendar"
         case .progress: return "chart.xyaxis.line"
         case .split: return "rectangle.split.3x1"
@@ -29,9 +31,17 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TodayView(vm: vm, onOpenProfile: { selectedTab = .profile })
-                .tabItem { Label(NavTab.today.rawValue, systemImage: NavTab.today.systemImage) }
-                .tag(NavTab.today)
+            TodayView(
+                vm: vm,
+                onOpenProfile: { selectedTab = .profile },
+                onOpenFoodTab: { selectedTab = .food }
+            )
+            .tabItem { Label(NavTab.today.rawValue, systemImage: NavTab.today.systemImage) }
+            .tag(NavTab.today)
+
+            FoodView(vm: vm, onOpenLogCardio: { selectedTab = .today })
+                .tabItem { Label(NavTab.food.rawValue, systemImage: NavTab.food.systemImage) }
+                .tag(NavTab.food)
 
             HistoryView(vm: vm, onOpenDateInEditor: { dateIso in
                 vm.selectedDateIso = dateIso

@@ -4,6 +4,7 @@ import SwiftUI
 struct TodayView: View {
     @Bindable var vm: IronLogViewModel
     var onOpenProfile: () -> Void
+    var onOpenFoodTab: () -> Void = {}
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \WorkoutSession.createdAt, order: .forward) private var allSessions: [WorkoutSession]
@@ -71,16 +72,24 @@ struct TodayView: View {
                         reminderBanner
                     }
 
-                    FoodLogSectionCard(
-                        foodForDate: foodForDate,
-                        onAddFoodForCategory: { cat in
-                            foodSheetCategory = cat
-                            showFoodSheet = true
-                        },
-                        onDeleteFood: { entry in
-                            vm.deleteFood(entry, context: modelContext)
+                    Button(action: onOpenFoodTab) {
+                        HStack {
+                            Label(
+                                foodForDate.isEmpty
+                                    ? "Food Log · No meals logged yet"
+                                    : "Food Log · \(foodForDate.count) items · \(dailySummary.totalFoodIntake) kcal",
+                                systemImage: "fork.knife"
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(IronLogTheme.textPrimary)
+                            Spacer()
+                            Text("Open Food →")
+                                .font(.caption.bold())
+                                .foregroundStyle(IronLogTheme.accentPrimary)
                         }
-                    )
+                        .ironCard()
+                    }
+                    .buttonStyle(.plain)
 
                     if sessionsForDate.isEmpty && cardioForDate.isEmpty {
                         emptyDayCard

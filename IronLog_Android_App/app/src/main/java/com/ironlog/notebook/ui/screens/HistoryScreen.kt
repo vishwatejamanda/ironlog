@@ -39,10 +39,11 @@ fun HistoryScreen(
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var pickedDate by remember { mutableStateOf(LocalDate.now()) }
 
-    val datesWithWorkouts = remember(allSessions, allCardio, allFood) {
+    val datesWithWorkouts = remember(allSessions, allCardio, allFood, allDailySteps) {
         allSessions.map { it.session.dateIso }.toSet() +
             allCardio.map { it.dateIso }.toSet() +
-            allFood.map { it.dateIso }.toSet()
+            allFood.map { it.dateIso }.toSet() +
+            allDailySteps.filter { it.steps > 0 }.map { it.dateIso }.toSet()
     }
 
     val pickedIso = pickedDate.toString()
@@ -70,6 +71,16 @@ fun HistoryScreen(
             cardioForDate = pickedCardio,
             dailySteps = pickedSteps,
             foodForDate = pickedFood
+        )
+    }
+
+    val pickedStory = remember(pickedSummary, pickedSessions, pickedCardio, pickedFood, pickedSteps) {
+        CalorieCalculator.buildDayStory(
+            summary = pickedSummary,
+            sessionsForDate = pickedSessions,
+            cardioForDate = pickedCardio,
+            foodForDate = pickedFood,
+            dailySteps = pickedSteps
         )
     }
 
@@ -205,30 +216,70 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(bottom = 20.dp)
         ) {
-            if (pickedSessions.isNotEmpty() || pickedCardio.isNotEmpty() || pickedFood.isNotEmpty() || pickedSteps > 0) {
-                item {
-                    Surface(
-                        color = SurfaceElevated,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, BorderSubtle),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+            item {
+                // 4-Metric Summary Card: Steps, Burned, Intake, Deficit
+                Surface(
+                    color = SurfaceElevated,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Burned: ${pickedSummary.totalActivityBurn} kcal", style = MaterialTheme.typography.labelMedium, color = AccentOchre)
-                            Text("Intake: ${pickedSummary.totalFoodIntake} kcal", style = MaterialTheme.typography.labelMedium, color = AccentSteel)
-                            val defLabel = if (pickedSummary.calorieDeficit >= 0) "Deficit: ${pickedSummary.calorieDeficit}" else "Surplus: ${-pickedSummary.calorieDeficit}"
-                            Text("$defLabel kcal", style = MaterialTheme.typography.labelMedium, color = AccentPrimary)
+                            HistoryStatCell("STEPS", "$pickedSteps", AccentSteel, Modifier.weight(1f))
+                            HistoryStatCell("BURNED", "${pickedSummary.totalActivityBurn} kcal", AccentOchre, Modifier.weight(1f))
+                            HistoryStatCell("INTAKE", "${pickedSummary.totalFoodIntake} kcal", TextPrimary, Modifier.weight(1f))
+                            val defTitle = if (pickedSummary.calorieDeficit >= 0) "DEFICIT" else "SURPLUS"
+                            val defVal = "${kotlin.math.abs(pickedSummary.calorieDeficit)} kcal"
+                            HistoryStatCell(
+                                defTitle,
+                                defVal,
+                                if (pickedSummary.calorieDeficit >= 0) AccentPrimary else DangerRed,
+                                Modifier.weight(1f)
+                            )
                         }
                     }
                 }
             }
 
-            if (pickedSessions.isEmpty() && pickedCardio.isEmpty() && pickedFood.isEmpty()) {
+            item {
+                // Morning-to-Night Day Summary in Simple English
+                Surface(
+                    color = SurfaceDark,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, AccentPrimary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.Article, contentDescription = null, tint = AccentPrimary, modifier = Modifier.size(16.dp))
+                            Text("DAY SUMMARY (MORNING TO NIGHT)", style = MaterialTheme.typography.labelMedium, color = AccentPrimary)
+                        }
+                        pickedStory.forEach { line ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = line.phase.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AccentSteel,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = line.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (pickedSessions.isEmpty() && pickedCardio.isEmpty() && pickedFood.isEmpty() && pickedSteps == 0) {
                 item {
-                    Text("No workouts, cardio, or food recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("No workouts, cardio, steps, or food recorded on this date.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 if (pickedFood.isNotEmpty()) {
@@ -298,5 +349,18 @@ fun HistoryScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HistoryStatCell(
+    label: String,
+    value: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        Text(value, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
     }
 }

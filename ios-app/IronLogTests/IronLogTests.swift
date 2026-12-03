@@ -161,5 +161,34 @@ final class IronLogTests: XCTestCase {
         let results = FoodCatalog.search(query: "banana", type: .fruits)
         XCTAssertFalse(results.isEmpty)
         XCTAssertTrue(results.first?.name.lowercased().hasPrefix("banana") == true)
+
+        let idli = FoodCatalog.search(query: "idli", type: .southIndian)
+        XCTAssertFalse(idli.isEmpty)
+
+        XCTAssertEqual(FoodType.orderedFor(category: .breakfast).first, .southIndian)
+        XCTAssertEqual(FruitSize.small.multiplier, 0.75)
+        XCTAssertEqual(FruitSize.large.multiplier, 1.35)
+    }
+
+    func testBuildDayStoryMorningToNight() {
+        let profile = UserProfile(age: 25, heightCm: 175.0, weightKg: 70.0, gender: "Male")
+        let breakfast = FoodEntry(dateIso: "2026-12-03", mealCategory: "Breakfast", foodName: "Idli", totalCalories: 130)
+        let summary = CalorieCalculator.buildDailySummary(
+            dateIso: "2026-12-03",
+            profile: profile,
+            sessionsForDate: [],
+            cardioForDate: [],
+            dailySteps: 4000,
+            foodForDate: [breakfast]
+        )
+        let story = CalorieCalculator.buildDayStory(
+            summary: summary,
+            sessionsForDate: [],
+            cardioForDate: [],
+            foodForDate: [breakfast],
+            dailySteps: 4000
+        )
+        XCTAssertTrue(story.contains(where: { $0.phase == "Morning" && $0.text.contains("Idli") }))
+        XCTAssertTrue(story.contains(where: { $0.phase == "End of Day" && $0.text.contains("4000 steps") }))
     }
 }

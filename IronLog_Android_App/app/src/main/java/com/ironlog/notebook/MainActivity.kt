@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -27,8 +28,9 @@ import com.ironlog.notebook.ui.theme.*
 
 enum class NavTab(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.EditNote),
+    FOOD("Food", Icons.Outlined.Restaurant),
     HISTORY("History", Icons.Outlined.CalendarMonth),
-    PROGRESS("Progress", Icons.Outlined.ShowChart),
+    PROGRESS("Stats", Icons.Outlined.ShowChart),
     SPLIT("Split", Icons.Outlined.ViewWeek),
     PROFILE("Profile", Icons.Outlined.Person)
 }
@@ -78,8 +80,15 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = currentTab == tab,
                                     onClick = { currentTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(20.dp)) },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = AccentPrimary,
                                         selectedTextColor = AccentPrimary,
@@ -96,7 +105,12 @@ class MainActivity : ComponentActivity() {
                         when (currentTab) {
                             NavTab.TODAY -> TodayScreen(
                                 vm = vm,
-                                onOpenProfile = { currentTab = NavTab.PROFILE }
+                                onOpenProfile = { currentTab = NavTab.PROFILE },
+                                onOpenFoodTab = { currentTab = NavTab.FOOD }
+                            )
+                            NavTab.FOOD -> FoodScreen(
+                                vm = vm,
+                                onOpenLogCardio = { currentTab = NavTab.TODAY }
                             )
                             NavTab.HISTORY -> HistoryScreen(
                                 vm = vm,

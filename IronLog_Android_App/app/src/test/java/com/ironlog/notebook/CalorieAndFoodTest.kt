@@ -94,5 +94,33 @@ class CalorieAndFoodTest {
         )
         assertEquals(887, summary.totalFoodIntake)
         assertEquals(summary.totalEnergyOut - summary.totalFoodIntake, summary.calorieDeficit)
+
+        // Breakfast tiffins & Oats checks
+        val dosa = FoodCatalog.search("dosa", FoodType.SOUTH_INDIAN)
+        val idli = FoodCatalog.search("idli", FoodType.SOUTH_INDIAN)
+        val paratha = FoodCatalog.search("paratha", FoodType.NORTH_INDIAN)
+        val oats = FoodCatalog.search("oats", FoodType.OATS)
+        assertTrue(dosa.isNotEmpty())
+        assertTrue(idli.isNotEmpty())
+        assertTrue(paratha.isNotEmpty())
+        assertTrue(oats.isNotEmpty())
+
+        // Fruit size scaling check
+        val apple = FoodCatalog.search("apple", FoodType.FRUITS).first()
+        assertTrue((apple.calories * FruitSize.SMALL.multiplier) < apple.calories)
+        assertTrue((apple.calories * FruitSize.LARGE.multiplier) > apple.calories)
+
+        // Morning-to-Night simple English day story check
+        val story = CalorieCalculator.buildDayStory(
+            summary = summary,
+            sessionsForDate = listOf(session),
+            cardioForDate = listOf(walk),
+            foodForDate = foods,
+            dailySteps = 8000
+        )
+        assertTrue(story.any { it.phase == "Morning" && it.text.contains("breakfast", ignoreCase = true) })
+        assertTrue(story.any { it.phase == "Afternoon" && it.text.contains("lunch", ignoreCase = true) })
+        assertTrue(story.any { it.phase == "Night" && it.text.contains("dinner", ignoreCase = true) })
+        assertTrue(story.any { it.phase == "End of Day" && it.text.contains("8000 steps") })
     }
 }

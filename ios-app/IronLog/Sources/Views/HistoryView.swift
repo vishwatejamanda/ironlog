@@ -77,26 +77,43 @@ struct HistoryView: View {
 
                     if !pickedSessions.isEmpty || !pickedCardio.isEmpty || !pickedFood.isEmpty || pickedSteps > 0 {
                         HStack {
-                            Text("Burned: \(pickedSummary.totalActivityBurn) kcal")
-                                .font(.caption.monospaced())
-                                .foregroundStyle(IronLogTheme.accentOchre)
-                            Spacer()
-                            Text("Intake: \(pickedSummary.totalFoodIntake) kcal")
-                                .font(.caption.monospaced())
-                                .foregroundStyle(IronLogTheme.accentSteel)
-                            Spacer()
-                            let defText = pickedSummary.calorieDeficit >= 0
-                                ? "Deficit: \(pickedSummary.calorieDeficit)"
-                                : "Surplus: \(-pickedSummary.calorieDeficit)"
-                            Text("\(defText) kcal")
-                                .font(.caption.monospaced())
-                                .foregroundStyle(IronLogTheme.accentPrimary)
+                            historyStatCell("STEPS", "\(pickedSteps)", IronLogTheme.accentSteel)
+                            historyStatCell("BURNED", "\(pickedSummary.totalActivityBurn) kcal", IronLogTheme.accentOchre)
+                            historyStatCell("INTAKE", "\(pickedSummary.totalFoodIntake) kcal", IronLogTheme.textPrimary)
+                            let defTitle = pickedSummary.calorieDeficit >= 0 ? "DEFICIT" : "SURPLUS"
+                            let defColor = pickedSummary.calorieDeficit >= 0 ? IronLogTheme.accentPrimary : IronLogTheme.dangerRed
+                            historyStatCell(defTitle, "\(abs(pickedSummary.calorieDeficit)) kcal", defColor)
                         }
                         .ironCard(background: IronLogTheme.surfaceElevated)
                     }
 
-                    if pickedSessions.isEmpty && pickedCardio.isEmpty && pickedFood.isEmpty {
-                        Text("No workouts, cardio, or food recorded on this date.")
+                    let story = CalorieCalculator.buildDayStory(
+                        summary: pickedSummary,
+                        sessionsForDate: pickedSessions,
+                        cardioForDate: pickedCardio,
+                        foodForDate: pickedFood,
+                        dailySteps: pickedSteps
+                    )
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("DAY SUMMARY (MORNING TO NIGHT)", systemImage: "doc.text")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(IronLogTheme.accentPrimary)
+                        ForEach(story) { line in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(line.phase.uppercased())
+                                    .font(.caption2.monospaced().bold())
+                                    .foregroundStyle(IronLogTheme.accentSteel)
+                                Text(line.text)
+                                    .font(.subheadline)
+                                    .foregroundStyle(IronLogTheme.textPrimary)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .ironCard(borderColor: IronLogTheme.accentPrimary.opacity(0.45))
+
+                    if pickedSessions.isEmpty && pickedCardio.isEmpty && pickedFood.isEmpty && pickedSteps == 0 {
+                        Text("No workouts, cardio, steps, or food recorded on this date.")
                             .font(.subheadline)
                             .foregroundStyle(IronLogTheme.textSecondary)
                     } else {
@@ -215,5 +232,17 @@ struct HistoryView: View {
         let df = DateFormatter()
         df.dateFormat = "MMMM yyyy"
         return df.string(from: date)
+    }
+
+    private func historyStatCell(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(label)
+                .font(.caption2.monospaced())
+                .foregroundStyle(IronLogTheme.textSecondary)
+            Text(value)
+                .font(.caption.monospaced().bold())
+                .foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

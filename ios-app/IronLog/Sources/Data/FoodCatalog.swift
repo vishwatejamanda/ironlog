@@ -11,7 +11,26 @@ enum MealCategory: String, CaseIterable, Identifiable, Sendable {
     var label: String { rawValue }
 }
 
+enum FruitSize: String, CaseIterable, Identifiable, Sendable {
+    case small = "Small"
+    case medium = "Medium"
+    case large = "Large"
+
+    var id: String { rawValue }
+    var label: String { rawValue }
+    var multiplier: Double {
+        switch self {
+        case .small: return 0.75
+        case .medium: return 1.0
+        case .large: return 1.35
+        }
+    }
+}
+
 enum FoodType: String, CaseIterable, Identifiable, Sendable {
+    case southIndian = "South Indian"
+    case northIndian = "North Indian"
+    case oats = "Oats & Cereal"
     case fruits = "Fruits"
     case carbs = "Carbs"
     case curry = "Curry"
@@ -23,6 +42,13 @@ enum FoodType: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
     var label: String { rawValue }
+
+    static func orderedFor(category: MealCategory) -> [FoodType] {
+        if category == .breakfast {
+            return [.southIndian, .northIndian, .oats, .fruits, .carbs, .protein, .drinks, .curry, .vegetables, .snacks, .custom]
+        }
+        return [.fruits, .carbs, .curry, .protein, .vegetables, .southIndian, .northIndian, .oats, .drinks, .snacks, .custom]
+    }
 }
 
 struct FoodCatalogItem: Identifiable, Hashable, Sendable {
@@ -418,6 +444,85 @@ enum FoodCatalog {
         FoodCatalogItem(name: "Potato Chips (Small Pack)", type: .snacks, unitLabel: "30g pack", calories: 160, proteinG: 2.0, carbsG: 15.5, fatG: 10.2),
         FoodCatalogItem(name: "Peanut Chikki", type: .snacks, unitLabel: "1 bar (30g)", calories: 148, proteinG: 4.2, carbsG: 16.0, fatG: 7.5),
         FoodCatalogItem(name: "Homemade Trail Mix", type: .snacks, unitLabel: "30g", calories: 155, proteinG: 4.5, carbsG: 11.0, fatG: 11.0),
+        FoodCatalogItem(name: "Plain Dosa", type: .southIndian, unitLabel: "1 dosa (90g)", calories: 168, proteinG: 4.2, carbsG: 29.0, fatG: 3.8),
+        FoodCatalogItem(name: "Masala Dosa", type: .southIndian, unitLabel: "1 dosa (180g)", calories: 340, proteinG: 7.0, carbsG: 52.0, fatG: 11.5),
+        FoodCatalogItem(name: "Ghee Roast Dosa", type: .southIndian, unitLabel: "1 dosa (110g)", calories: 255, proteinG: 4.5, carbsG: 31.0, fatG: 12.5),
+        FoodCatalogItem(name: "Onion Dosa", type: .southIndian, unitLabel: "1 dosa (115g)", calories: 205, proteinG: 4.8, carbsG: 34.0, fatG: 5.2),
+        FoodCatalogItem(name: "Set Dosa", type: .southIndian, unitLabel: "1 set (2 soft dosas)", calories: 240, proteinG: 6.2, carbsG: 42.0, fatG: 4.8),
+        FoodCatalogItem(name: "Rava Dosa", type: .southIndian, unitLabel: "1 dosa (110g)", calories: 245, proteinG: 5.0, carbsG: 36.0, fatG: 8.5),
+        FoodCatalogItem(name: "Pesarattu (Green Moong Dosa)", type: .southIndian, unitLabel: "1 dosa (100g)", calories: 155, proteinG: 7.5, carbsG: 24.0, fatG: 3.0),
+        FoodCatalogItem(name: "Neer Dosa", type: .southIndian, unitLabel: "1 dosa (65g)", calories: 95, proteinG: 2.0, carbsG: 19.0, fatG: 1.2),
+        FoodCatalogItem(name: "Egg Dosa", type: .southIndian, unitLabel: "1 dosa (145g)", calories: 265, proteinG: 11.0, carbsG: 30.0, fatG: 10.5),
+        FoodCatalogItem(name: "Mysore Masala Dosa", type: .southIndian, unitLabel: "1 dosa (190g)", calories: 375, proteinG: 7.5, carbsG: 54.0, fatG: 14.0),
+        FoodCatalogItem(name: "Steamed Idli", type: .southIndian, unitLabel: "1 idli (50g)", calories: 65, proteinG: 2.0, carbsG: 13.5, fatG: 0.3),
+        FoodCatalogItem(name: "Rava Idli", type: .southIndian, unitLabel: "1 idli (60g)", calories: 95, proteinG: 2.4, carbsG: 16.0, fatG: 2.2),
+        FoodCatalogItem(name: "Thatte Idli", type: .southIndian, unitLabel: "1 large idli (110g)", calories: 140, proteinG: 4.2, carbsG: 29.0, fatG: 0.8),
+        FoodCatalogItem(name: "Mini Ghee Sambar Idli", type: .southIndian, unitLabel: "1 plate (6 mini idlis)", calories: 220, proteinG: 6.0, carbsG: 36.0, fatG: 5.5),
+        FoodCatalogItem(name: "Podi Idli", type: .southIndian, unitLabel: "2 idlis (120g)", calories: 195, proteinG: 4.8, carbsG: 29.0, fatG: 6.5),
+        FoodCatalogItem(name: "Medu Vada", type: .southIndian, unitLabel: "1 vada (55g)", calories: 145, proteinG: 4.2, carbsG: 16.0, fatG: 7.2),
+        FoodCatalogItem(name: "Sambar Vada", type: .southIndian, unitLabel: "1 plate (2 vadas + sambar)", calories: 330, proteinG: 10.0, carbsG: 38.0, fatG: 15.0),
+        FoodCatalogItem(name: "Masala Vada (Paruppu Vadai)", type: .southIndian, unitLabel: "1 vada (45g)", calories: 125, proteinG: 4.5, carbsG: 14.0, fatG: 5.8),
+        FoodCatalogItem(name: "Onion Uttapam", type: .southIndian, unitLabel: "1 uttapam (130g)", calories: 215, proteinG: 5.5, carbsG: 36.0, fatG: 5.0),
+        FoodCatalogItem(name: "Tomato Onion Uttapam", type: .southIndian, unitLabel: "1 uttapam (140g)", calories: 225, proteinG: 5.8, carbsG: 37.5, fatG: 5.2),
+        FoodCatalogItem(name: "Rava Upma", type: .southIndian, unitLabel: "1 bowl (180g)", calories: 240, proteinG: 5.5, carbsG: 40.0, fatG: 6.5),
+        FoodCatalogItem(name: "Semiya Upma (Vermicelli)", type: .southIndian, unitLabel: "1 bowl (170g)", calories: 225, proteinG: 5.0, carbsG: 39.0, fatG: 5.2),
+        FoodCatalogItem(name: "Ven Pongal (Khara Pongal)", type: .southIndian, unitLabel: "1 bowl (200g)", calories: 320, proteinG: 8.0, carbsG: 46.0, fatG: 11.0),
+        FoodCatalogItem(name: "Khara Bath", type: .southIndian, unitLabel: "1 bowl (180g)", calories: 270, proteinG: 5.5, carbsG: 41.0, fatG: 9.0),
+        FoodCatalogItem(name: "Kesari Bath", type: .southIndian, unitLabel: "1 small bowl (120g)", calories: 290, proteinG: 3.0, carbsG: 46.0, fatG: 10.5),
+        FoodCatalogItem(name: "Appam", type: .southIndian, unitLabel: "1 appam (65g)", calories: 120, proteinG: 2.2, carbsG: 24.0, fatG: 1.5),
+        FoodCatalogItem(name: "Idiyappam (String Hoppers)", type: .southIndian, unitLabel: "2 pieces (110g)", calories: 165, proteinG: 3.0, carbsG: 36.0, fatG: 0.8),
+        FoodCatalogItem(name: "Puttu (Rice)", type: .southIndian, unitLabel: "1 cup (150g)", calories: 230, proteinG: 4.0, carbsG: 46.0, fatG: 3.2),
+        FoodCatalogItem(name: "Kadala Curry (Black Chickpea)", type: .southIndian, unitLabel: "1 bowl (180g)", calories: 225, proteinG: 10.5, carbsG: 29.0, fatG: 7.5),
+        FoodCatalogItem(name: "Kuzhi Paniyaram", type: .southIndian, unitLabel: "4 pieces (100g)", calories: 175, proteinG: 4.5, carbsG: 28.0, fatG: 4.8),
+        FoodCatalogItem(name: "Adai Dosa (Multi-Lentil)", type: .southIndian, unitLabel: "1 adai (120g)", calories: 215, proteinG: 9.5, carbsG: 31.0, fatG: 5.5),
+        FoodCatalogItem(name: "Sambar (Tiffin Bowl)", type: .southIndian, unitLabel: "1 small bowl (150ml)", calories: 100, proteinG: 4.0, carbsG: 15.0, fatG: 2.5),
+        FoodCatalogItem(name: "Coconut Chutney", type: .southIndian, unitLabel: "2 tbsp (40g)", calories: 95, proteinG: 1.5, carbsG: 4.0, fatG: 8.5),
+        FoodCatalogItem(name: "Tomato Onion Chutney", type: .southIndian, unitLabel: "2 tbsp (40g)", calories: 55, proteinG: 1.0, carbsG: 5.5, fatG: 3.2),
+        FoodCatalogItem(name: "Filter Coffee (With Milk & Sugar)", type: .southIndian, unitLabel: "1 cup (150ml)", calories: 90, proteinG: 2.8, carbsG: 10.5, fatG: 3.8),
+        FoodCatalogItem(name: "Aloo Paratha", type: .northIndian, unitLabel: "1 paratha (110g)", calories: 280, proteinG: 6.0, carbsG: 42.0, fatG: 9.5),
+        FoodCatalogItem(name: "Gobhi Paratha", type: .northIndian, unitLabel: "1 paratha (110g)", calories: 265, proteinG: 6.2, carbsG: 39.0, fatG: 9.0),
+        FoodCatalogItem(name: "Paneer Paratha", type: .northIndian, unitLabel: "1 paratha (120g)", calories: 330, proteinG: 11.5, carbsG: 38.0, fatG: 14.5),
+        FoodCatalogItem(name: "Mooli Paratha", type: .northIndian, unitLabel: "1 paratha (105g)", calories: 240, proteinG: 5.5, carbsG: 36.0, fatG: 8.0),
+        FoodCatalogItem(name: "Plain Paratha (Tawa)", type: .northIndian, unitLabel: "1 paratha (60g)", calories: 205, proteinG: 4.5, carbsG: 28.0, fatG: 8.2),
+        FoodCatalogItem(name: "Methi Paratha", type: .northIndian, unitLabel: "1 paratha (65g)", calories: 190, proteinG: 4.8, carbsG: 27.0, fatG: 6.8),
+        FoodCatalogItem(name: "Lachha Paratha", type: .northIndian, unitLabel: "1 paratha (80g)", calories: 275, proteinG: 5.5, carbsG: 36.0, fatG: 12.0),
+        FoodCatalogItem(name: "Kanda Poha (Onion Poha)", type: .northIndian, unitLabel: "1 bowl (180g)", calories: 250, proteinG: 4.8, carbsG: 45.0, fatG: 5.5),
+        FoodCatalogItem(name: "Indori Poha (With Sev)", type: .northIndian, unitLabel: "1 bowl (200g)", calories: 295, proteinG: 5.8, carbsG: 48.0, fatG: 8.5),
+        FoodCatalogItem(name: "Besan Chilla", type: .northIndian, unitLabel: "1 chilla (75g)", calories: 145, proteinG: 7.2, carbsG: 18.0, fatG: 4.8),
+        FoodCatalogItem(name: "Moong Dal Chilla", type: .northIndian, unitLabel: "1 chilla (80g)", calories: 135, proteinG: 8.0, carbsG: 17.5, fatG: 3.5),
+        FoodCatalogItem(name: "Paneer Stuffed Moong Chilla", type: .northIndian, unitLabel: "1 chilla (120g)", calories: 225, proteinG: 13.5, carbsG: 19.0, fatG: 10.5),
+        FoodCatalogItem(name: "Suji / Rava Chilla", type: .northIndian, unitLabel: "1 chilla (80g)", calories: 160, proteinG: 4.2, carbsG: 25.0, fatG: 4.5),
+        FoodCatalogItem(name: "Poori Bhaji (2 Pooris + Aloo)", type: .northIndian, unitLabel: "1 plate", calories: 375, proteinG: 7.0, carbsG: 50.0, fatG: 16.0),
+        FoodCatalogItem(name: "Chole Bhature", type: .northIndian, unitLabel: "1 plate (2 bhature + chole)", calories: 620, proteinG: 16.0, carbsG: 78.0, fatG: 26.0),
+        FoodCatalogItem(name: "Amritsari Kulcha with Chole", type: .northIndian, unitLabel: "1 plate", calories: 520, proteinG: 14.0, carbsG: 72.0, fatG: 19.0),
+        FoodCatalogItem(name: "Aloo Kachori (1 pc)", type: .northIndian, unitLabel: "1 piece (75g)", calories: 245, proteinG: 4.5, carbsG: 28.0, fatG: 12.5),
+        FoodCatalogItem(name: "Bread Pakora", type: .northIndian, unitLabel: "1 piece (100g)", calories: 285, proteinG: 6.5, carbsG: 32.0, fatG: 14.5),
+        FoodCatalogItem(name: "Sabudana Khichdi", type: .northIndian, unitLabel: "1 bowl (180g)", calories: 345, proteinG: 4.5, carbsG: 58.0, fatG: 10.5),
+        FoodCatalogItem(name: "Sabudana Vada", type: .northIndian, unitLabel: "2 pieces (110g)", calories: 290, proteinG: 4.0, carbsG: 42.0, fatG: 11.5),
+        FoodCatalogItem(name: "Namkeen Vegetable Daliya", type: .northIndian, unitLabel: "1 bowl (220g)", calories: 210, proteinG: 6.5, carbsG: 38.0, fatG: 3.5),
+        FoodCatalogItem(name: "Sweet Milk Daliya", type: .northIndian, unitLabel: "1 bowl (240g)", calories: 255, proteinG: 8.5, carbsG: 42.0, fatG: 5.5),
+        FoodCatalogItem(name: "Paneer Bhurji + 2 Brown Bread", type: .northIndian, unitLabel: "1 serving", calories: 410, proteinG: 21.0, carbsG: 31.0, fatG: 22.0),
+        FoodCatalogItem(name: "Masala Omelette + 2 Toast", type: .northIndian, unitLabel: "1 serving", calories: 325, proteinG: 16.5, carbsG: 26.0, fatG: 16.5),
+        FoodCatalogItem(name: "Dhokla (Khaman)", type: .northIndian, unitLabel: "3 pieces (100g)", calories: 160, proteinG: 5.8, carbsG: 26.0, fatG: 3.5),
+        FoodCatalogItem(name: "Methi Thepla", type: .northIndian, unitLabel: "2 pieces (80g)", calories: 250, proteinG: 6.8, carbsG: 36.0, fatG: 8.4),
+        FoodCatalogItem(name: "Sweet Lassi", type: .northIndian, unitLabel: "1 glass (250ml)", calories: 215, proteinG: 6.0, carbsG: 32.0, fatG: 6.5),
+        FoodCatalogItem(name: "Masala Chai (Milk & Sugar)", type: .northIndian, unitLabel: "1 cup (150ml)", calories: 90, proteinG: 2.5, carbsG: 11.5, fatG: 3.5),
+        FoodCatalogItem(name: "Rolled Oats (Cooked in Water)", type: .oats, unitLabel: "1 bowl (40g dry)", calories: 152, proteinG: 5.3, carbsG: 27.0, fatG: 2.7),
+        FoodCatalogItem(name: "Rolled Oats (Cooked in Toned Milk)", type: .oats, unitLabel: "1 bowl (40g + 200ml)", calories: 268, proteinG: 11.5, carbsG: 36.5, fatG: 8.7),
+        FoodCatalogItem(name: "Rolled Oats (Cooked in Skim Milk)", type: .oats, unitLabel: "1 bowl (40g + 200ml)", calories: 222, proteinG: 12.1, carbsG: 37.0, fatG: 2.9),
+        FoodCatalogItem(name: "Overnight Oats (Milk + Chia + Honey)", type: .oats, unitLabel: "1 jar (260g)", calories: 335, proteinG: 13.0, carbsG: 48.0, fatG: 9.5),
+        FoodCatalogItem(name: "High-Protein Oats (With 1 Scoop Whey)", type: .oats, unitLabel: "1 bowl", calories: 285, proteinG: 29.5, carbsG: 30.0, fatG: 4.2),
+        FoodCatalogItem(name: "Oats with Banana & Peanut Butter", type: .oats, unitLabel: "1 bowl", calories: 365, proteinG: 11.0, carbsG: 56.0, fatG: 11.0),
+        FoodCatalogItem(name: "Masala Oats (Vegetable)", type: .oats, unitLabel: "1 bowl (220g)", calories: 195, proteinG: 6.0, carbsG: 32.0, fatG: 4.2),
+        FoodCatalogItem(name: "Oats Upma", type: .oats, unitLabel: "1 bowl (200g)", calories: 210, proteinG: 6.5, carbsG: 33.0, fatG: 5.5),
+        FoodCatalogItem(name: "Oats Chilla (Oats Besan)", type: .oats, unitLabel: "1 chilla (80g)", calories: 148, proteinG: 6.2, carbsG: 22.0, fatG: 3.8),
+        FoodCatalogItem(name: "Steel-Cut Oats (Cooked)", type: .oats, unitLabel: "1 bowl (240g)", calories: 170, proteinG: 6.0, carbsG: 29.0, fatG: 3.0),
+        FoodCatalogItem(name: "Instant Oats (Plain)", type: .oats, unitLabel: "1 packet (35g dry)", calories: 135, proteinG: 4.5, carbsG: 24.0, fatG: 2.3),
+        FoodCatalogItem(name: "Muesli (Fruit & Nut + Milk)", type: .oats, unitLabel: "1 bowl (45g + 150ml)", calories: 250, proteinG: 9.2, carbsG: 40.0, fatG: 5.5),
+        FoodCatalogItem(name: "Muesli (Dry)", type: .oats, unitLabel: "1/2 cup (45g)", calories: 165, proteinG: 4.5, carbsG: 31.0, fatG: 2.6),
+        FoodCatalogItem(name: "Granola (Dry)", type: .oats, unitLabel: "1/2 cup (55g)", calories: 245, proteinG: 5.5, carbsG: 34.0, fatG: 10.0),
+        FoodCatalogItem(name: "Cornflakes (With Milk)", type: .oats, unitLabel: "1 bowl (30g + 150ml)", calories: 168, proteinG: 7.2, carbsG: 33.0, fatG: 0.5),
+        FoodCatalogItem(name: "Wheat Flakes / Bran Flakes", type: .oats, unitLabel: "1 bowl (40g + 150ml)", calories: 195, proteinG: 8.5, carbsG: 37.0, fatG: 1.5),
     ]
 
     static func items(for type: FoodType?) -> [FoodCatalogItem] {

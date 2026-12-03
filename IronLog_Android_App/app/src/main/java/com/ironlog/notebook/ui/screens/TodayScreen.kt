@@ -44,7 +44,8 @@ import kotlin.math.roundToInt
 @Composable
 fun TodayScreen(
     vm: MainViewModel,
-    onOpenProfile: () -> Unit = {}
+    onOpenProfile: () -> Unit = {},
+    onOpenFoodTab: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val selectedDateIso by vm.selectedDate.collectAsState()
@@ -88,7 +89,6 @@ fun TodayScreen(
         )
     }
 
-    var sectionFilter by remember { mutableStateOf("ALL") } // ALL, ACTIVITY, FOOD
     var showNewSessionDialog by remember { mutableStateOf(false) }
     var showCardioDialog by remember { mutableStateOf(false) }
     var showFoodDialogCategory by remember { mutableStateOf<MealCategory?>(null) }
@@ -223,103 +223,101 @@ fun TodayScreen(
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    color = SurfaceDark,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenFoodTab() }
                 ) {
-                    listOf(
-                        "ALL" to "All",
-                        "ACTIVITY" to "Activity & Burn",
-                        "FOOD" to "Food & Meals"
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = sectionFilter == key,
-                            onClick = { sectionFilter = key },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
-                        )
+                        ) {
+                            Icon(Icons.Outlined.Restaurant, contentDescription = null, tint = AccentSteel, modifier = Modifier.size(18.dp))
+                            val foodSummaryText = if (foodForDate.isEmpty()) {
+                                "Food Log · No meals logged yet"
+                            } else {
+                                "Food Log · ${foodForDate.size} items · ${dailySummary.totalFoodIntake} kcal"
+                            }
+                            Text(foodSummaryText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                        }
+                        Text("Open Food →", style = MaterialTheme.typography.labelMedium, color = AccentPrimary)
                     }
                 }
             }
 
-            if (sectionFilter == "ALL" || sectionFilter == "FOOD") {
+            if (selectedDateIso == todayIso) {
                 item {
-                    FoodLogSectionCard(
-                        foodForDate = foodForDate,
-                        onAddFoodForCategory = { cat -> showFoodDialogCategory = cat },
-                        onDeleteFood = { entry -> vm.deleteFoodEntry(entry) }
+                    DailyStepsCard(
+                        steps = todaySteps?.steps ?: 0,
+                        goal = userProfile?.dailyStepGoal?.coerceAtLeast(500) ?: todaySteps?.goalSteps ?: 8000,
+                        bodyWeightKg = bodyWeightKg,
+                        hasPermission = hasActivityPermission,
+                        isSensorAvailable = vm.isStepSensorAvailable,
+                        isSensorActive = isStepTrackingActive,
+                        onRequestPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                            }
+                        },
+                        onQuickAdd500 = { vm.addStepDelta(todayIso, 500) },
+                        onEditSteps = { showEditStepsDialog = true },
+                        onLogWalk = {
+                            val current = todaySteps?.steps ?: 0
+                            if (current > 0) {
+                                vm.logStepsAsWalkSession(todayIso, current)
+                                Toast.makeText(context, "Logged $current steps as a walk", Toast.LENGTH_SHORT).show()
+                            } else {
+                                showCardioDialog = true
+                            }
+                        }
                     )
                 }
-            }
 
-            if (sectionFilter == "ALL" || sectionFilter == "ACTIVITY") {
-                if (selectedDateIso == todayIso) {
+                if (gymReminder.enabled || walkingReminder.enabled) {
                     item {
-                        DailyStepsCard(
-                            steps = todaySteps?.steps ?: 0,
-                            goal = userProfile?.dailyStepGoal?.coerceAtLeast(500) ?: todaySteps?.goalSteps ?: 8000,
-                            bodyWeightKg = bodyWeightKg,
-                            hasPermission = hasActivityPermission,
-                            isSensorAvailable = vm.isStepSensorAvailable,
-                            isSensorActive = isStepTrackingActive,
-                            onRequestPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                }
-                            },
-                            onQuickAdd500 = { vm.addStepDelta(todayIso, 500) },
-                            onEditSteps = { showEditStepsDialog = true },
-                            onLogWalk = {
-                                val current = todaySteps?.steps ?: 0
-                                if (current > 0) {
-                                    vm.logStepsAsWalkSession(todayIso, current)
-                                    Toast.makeText(context, "Logged $current steps as a walk", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    showCardioDialog = true
-                                }
-                            }
+                        ActiveRemindersStrip(
+                            gymReminder = gymReminder,
+                            walkingReminder = walkingReminder,
+                            onOpenProfile = onOpenProfile
                         )
-                    }
-
-                    if (gymReminder.enabled || walkingReminder.enabled) {
-                        item {
-                            ActiveRemindersStrip(
-                                gymReminder = gymReminder,
-                                walkingReminder = walkingReminder,
-                                onOpenProfile = onOpenProfile
-                            )
-                        }
                     }
                 }
+            }
 
-                if (sessionsForDate.isEmpty() && cardioForDate.isEmpty()) {
-                    item {
-                        EmptyDayCard(
-                            splitDays = splitDays,
-                            onQuickCreate = { label, split -> vm.createWorkoutSession(selectedDateIso, label, split) },
-                            onOpenCustomDialog = { showNewSessionDialog = true },
-                            onOpenCardioDialog = { showCardioDialog = true }
-                        )
-                    }
-                } else {
-                    items(cardioForDate, key = { it.id }) { cardio ->
-                        CardioLogCard(
-                            entry = cardio,
-                            bodyWeightKg = bodyWeightKg,
-                            onDelete = { vm.deleteCardio(cardio) },
-                            onOpenGuide = { guideExerciseName = cardio.activityType }
-                        )
-                    }
-                    items(sessionsForDate, key = { it.session.id }) { sessionBundle ->
-                        SessionCard(
-                            sessionBundle = sessionBundle,
-                            dateIso = selectedDateIso,
-                            bodyWeightKg = bodyWeightKg,
-                            vm = vm,
-                            exerciseLinksMap = exerciseLinksMap,
-                            onOpenGuide = { exName -> guideExerciseName = exName }
-                        )
-                    }
+            if (sessionsForDate.isEmpty() && cardioForDate.isEmpty()) {
+                item {
+                    EmptyDayCard(
+                        splitDays = splitDays,
+                        onQuickCreate = { label, split -> vm.createWorkoutSession(selectedDateIso, label, split) },
+                        onOpenCustomDialog = { showNewSessionDialog = true },
+                        onOpenCardioDialog = { showCardioDialog = true }
+                    )
+                }
+            } else {
+                items(cardioForDate, key = { it.id }) { cardio ->
+                    CardioLogCard(
+                        entry = cardio,
+                        bodyWeightKg = bodyWeightKg,
+                        onDelete = { vm.deleteCardio(cardio) },
+                        onOpenGuide = { guideExerciseName = cardio.activityType }
+                    )
+                }
+                items(sessionsForDate, key = { it.session.id }) { sessionBundle ->
+                    SessionCard(
+                        sessionBundle = sessionBundle,
+                        dateIso = selectedDateIso,
+                        bodyWeightKg = bodyWeightKg,
+                        vm = vm,
+                        exerciseLinksMap = exerciseLinksMap,
+                        onOpenGuide = { exName -> guideExerciseName = exName }
+                    )
                 }
             }
         }
@@ -331,6 +329,7 @@ fun TodayScreen(
             onDismiss = { showNewSessionDialog = false },
             onCreate = { label, split ->
                 vm.createWorkoutSession(selectedDateIso, label, split)
+                Toast.makeText(context, "Saved & started: $label", Toast.LENGTH_SHORT).show()
                 showNewSessionDialog = false
             }
         )
@@ -351,6 +350,7 @@ fun TodayScreen(
                     calories = calories,
                     notes = notes
                 )
+                Toast.makeText(context, "Saved $activityType ($calories kcal burned)", Toast.LENGTH_SHORT).show()
                 showCardioDialog = false
             }
         )
@@ -375,6 +375,11 @@ fun TodayScreen(
                     fatG = fatG,
                     notes = notes
                 )
+                Toast.makeText(
+                    context,
+                    "Saved $foodName to $mealCategory ($totalCalories kcal)",
+                    Toast.LENGTH_SHORT
+                ).show()
                 showFoodDialogCategory = null
             }
         )
@@ -406,11 +411,13 @@ fun TodayScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        vm.setDailySteps(todayIso, stepsDraft.toIntOrNull() ?: 0)
+                        val s = stepsDraft.toIntOrNull() ?: 0
+                        vm.setDailySteps(todayIso, s)
+                        Toast.makeText(context, "Steps saved ($s)", Toast.LENGTH_SHORT).show()
                         showEditStepsDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
-                ) { Text("Save") }
+                ) { Text("Save Steps") }
             },
             dismissButton = {
                 TextButton(onClick = { showEditStepsDialog = false }) { Text("Cancel", color = TextSecondary) }
@@ -818,6 +825,33 @@ private fun SessionCard(
                 shape = RoundedCornerShape(10.dp),
                 minLines = 2
             )
+
+            val sessionContext = LocalContext.current
+            Button(
+                onClick = {
+                    if (isEditingTitle) {
+                        vm.updateSessionLabel(session, titleDraft)
+                        isEditingTitle = false
+                    }
+                    if (newExerciseName.isNotBlank()) {
+                        vm.addExercise(session.id, newExerciseName, sortedExercises.size)
+                        newExerciseName = ""
+                    }
+                    vm.updateSessionNotes(session, notesDraft)
+                    Toast.makeText(
+                        sessionContext,
+                        "Workout saved ($sessionBurnKcal kcal burned)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Save Workout ($sessionBurnKcal kcal)", fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -1072,7 +1106,7 @@ private fun NewWorkoutDialog(
             Button(
                 onClick = { onCreate(customLabel.ifBlank { "Workout" }, null) },
                 colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
-            ) { Text("Create") }
+            ) { Text("Save & Start") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel", color = TextSecondary) }

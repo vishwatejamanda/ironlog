@@ -1,5 +1,9 @@
 package com.ironlog.notebook.data
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class ExerciseBurnItem(
@@ -255,5 +259,140 @@ object CalorieCalculator {
             intakeByCategory = intakeByCategory,
             calorieDeficit = deficit
         )
+    }
+
+    data class DayTimelineLine(
+        val phase: String,
+        val text: String
+    )
+
+    fun buildDayStory(
+        summary: DailyCalorieSummary,
+        sessionsForDate: List<SessionWithExercises>,
+        cardioForDate: List<CardioEntryEntity>,
+        foodForDate: List<FoodEntryEntity>,
+        dailySteps: Int
+    ): List<DayTimelineLine> {
+        val hasAnything = sessionsForDate.isNotEmpty() ||
+            cardioForDate.isNotEmpty() ||
+            foodForDate.isNotEmpty() ||
+            dailySteps > 0
+
+        if (!hasAnything) {
+            return listOf(
+                DayTimelineLine(
+                    phase = "Summary",
+                    text = "Nothing was logged on this date."
+                )
+            )
+        }
+
+        val lines = mutableListOf<DayTimelineLine>()
+        val timeFmt = DateTimeFormatter.ofPattern("hh:mm a")
+        val zone = ZoneId.systemDefault()
+
+        fun hourOf(ts: Long): Int =
+            runCatching { Instant.ofEpochMilli(ts).atZone(zone).hour }.getOrDefault(12)
+
+        fun timeLabel(ts: Long): String =
+            runCatching { Instant.ofEpochMilli(ts).atZone(zone).format(timeFmt) }.getOrDefault("")
+
+        fun formatQty(q: Double): String =
+            if (q % 1.0 == 0.0) q.toInt().toString() else String.format("%.1f", q)
+
+        fun describeFoods(category: String): String? {
+            val items = foodForDate.filter { it.mealCategory.equals(category, ignoreCase = true) }
+            if (items.isEmpty()) return null
+            val total = items.sumOf { it.totalCalories }
+            val names = items.joinToString(", ") { f ->
+                val qPrefix = if (f.quantity != 1.0) "${formatQty(f.quantity)}× " else ""
+                "$qPrefix${f.foodName}"
+            }
+            return "$names ($total kcal)"
+        }
+
+        data class ActivityEvent(
+            val createdAt: Long,
+            val hour: Int,
+            val description: String
+        )
+
+        val activities = mutableListOf<ActivityEvent>()
+        cardioForDate.forEach { c ->
+            val kcal = calculateCardioCalories(c, summary.bodyWeightKg)
+            val distPart = if (c.distanceKm > 0) " covering ${formatQty(c.distanceKm)} km" else ""
+            val t = timeLabel(c.createdAt)
+            val atTime = if (t.isNotEmpty()) " at $t" else ""
+            activities.add(
+                ActivityEvent(
+                    createdAt = c.createdAt,
+                    hour = hourOf(c.createdAt),
+                    description = "Did ${c.activityType} for ${c.durationMinutes} min$distPart$atTime and burned $kcal kcal."
+                )
+            )
+        }
+        sessionsForDate.forEach { sb ->
+            val sessKcal = sb.exercises.sumOf {
+                calculateExerciseCalories(it.exercise.exerciseName, it.sets, summary.bodyWeightKg)
+            }
+            val exNames = sb.exercises.sortedBy { it.exercise.orderIndex }
+                .take(4)
+                .joinToString(", ") { it.exercise.exerciseName }
+            val exText = if (exNames.isNotEmpty()) " ($exNames)" else ""
+            val t = timeLabel(sb.session.createdAt)
+            val atTime = if (t.isNotEmpty()) " at $t" else ""
+            activities.add(
+                ActivityEvent(
+                    createdAt = sb.session.createdAt,
+                    hour = hourOf(sb.session.createdAt),
+                    description = "Finished ${sb.session.workoutLabel}$exText$atTime and burned $sessKcal kcal."
+                )
+            )
+        }
+        val sortedActivities = activities.sortedBy { it.createdAt }
+
+        // Morning
+        describeFoods("Breakfast")?.let {
+            lines.add(DayTimelineLine("Morning", "For breakfast, had $it."))
+        }
+        sortedActivities.filter { it.hour < 12 }.forEach {
+            lines.add(DayTimelineLine("Morning", it.description))
+        }
+
+        // Afternoon
+        describeFoods("Lunch")?.let {
+            lines.add(DayTimelineLine("Afternoon", "For lunch, ate $it."))
+        }
+        sortedActivities.filter { it.hour in 12..16 }.forEach {
+            lines.add(DayTimelineLine("Afternoon", it.description))
+        }
+
+        // Evening
+        describeFoods("Snack")?.let {
+            lines.add(DayTimelineLine("Evening", "Had snacks: $it."))
+        }
+        sortedActivities.filter { it.hour >= 17 }.forEach {
+            lines.add(DayTimelineLine("Evening", it.description))
+        }
+
+        // Night
+        describeFoods("Dinner")?.let {
+            lines.add(DayTimelineLine("Night", "For dinner, had $it."))
+        }
+        describeFoods("Extra")?.let {
+            lines.add(DayTimelineLine("Extra", "Also had extras: $it."))
+        }
+
+        // Full Day Conclusion
+        val balanceWord = if (summary.calorieDeficit >= 0) "calorie deficit" else "calorie surplus"
+        val stepsPart = if (dailySteps > 0) "walked $dailySteps steps, " else ""
+        lines.add(
+            DayTimelineLine(
+                phase = "End of Day",
+                text = "You ${stepsPart}burned ${summary.totalActivityBurn} activity kcal, ate ${summary.totalFoodIntake} kcal, and finished with a ${abs(summary.calorieDeficit)} kcal $balanceWord."
+            )
+        )
+
+        return lines
     }
 }

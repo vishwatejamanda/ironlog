@@ -323,7 +323,8 @@ private fun CalorieKpiBox(
 fun FoodLogSectionCard(
     foodForDate: List<FoodEntryEntity>,
     onAddFoodForCategory: (MealCategory) -> Unit,
-    onDeleteFood: (FoodEntryEntity) -> Unit
+    onDeleteFood: (FoodEntryEntity) -> Unit,
+    onSaveFoodLog: (() -> Unit)? = null
 ) {
     val totalIntake = foodForDate.sumOf { it.totalCalories }
     val totalProtein = foodForDate.sumOf { it.proteinG }
@@ -463,6 +464,19 @@ fun FoodLogSectionCard(
                     }
                 }
             }
+
+            if (onSaveFoodLog != null) {
+                Button(
+                    onClick = onSaveFoodLog,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save Food Log ($totalIntake kcal)", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
@@ -486,7 +500,12 @@ fun AddFoodDialog(
     ) -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf(initialCategory) }
-    var selectedType by remember { mutableStateOf(FoodType.FRUITS) }
+    var selectedType by remember {
+        mutableStateOf(
+            if (initialCategory == MealCategory.BREAKFAST) FoodType.SOUTH_INDIAN else FoodType.FRUITS
+        )
+    }
+    var selectedFruitSize by remember { mutableStateOf(FruitSize.MEDIUM) }
     var searchQuery by remember { mutableStateOf("") }
     var dropdownExpanded by remember { mutableStateOf(true) }
 
@@ -503,6 +522,9 @@ fun AddFoodDialog(
         else FoodCatalog.search(searchQuery, selectedType)
     }
 
+    val isFruitContext = selectedType == FoodType.FRUITS || selectedCatalogItem?.type == FoodType.FRUITS
+    val orderedTypes = remember(selectedCategory) { FoodType.orderedFor(selectedCategory) }
+
     val qtyVal = qtyDraft.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 1.0
     val unitKcalVal = kcalPerUnitDraft.toIntOrNull() ?: 0
     val finalTotalKcal = totalKcalDraft.toIntOrNull() ?: 0
@@ -513,8 +535,25 @@ fun AddFoodDialog(
         totalKcalDraft = (u * q).roundToInt().toString()
     }
 
-    val scaleFactor = if (unitKcalVal > 0) {
-        finalTotalKcal.toDouble() / unitKcalVal.toDouble()
+    fun applyCatalogItem(item: FoodCatalogItem, fruitSize: FruitSize) {
+        selectedCatalogItem = item
+        foodNameDraft = item.name
+        if (item.type == FoodType.FRUITS) {
+            val scaledKcal = (item.calories * fruitSize.multiplier).roundToInt()
+            unitDraft = "${fruitSize.label} (${item.unitLabel})"
+            kcalPerUnitDraft = scaledKcal.toString()
+            syncTotalFromUnitAndQty(scaledKcal.toString(), qtyDraft)
+        } else {
+            unitDraft = item.unitLabel
+            kcalPerUnitDraft = item.calories.toString()
+            syncTotalFromUnitAndQty(item.calories.toString(), qtyDraft)
+        }
+    }
+
+    val scaleFactor = if (unitKcalVal > 0 && (selectedCatalogItem?.calories ?: 0) > 0) {
+        finalTotalKcal.toDouble() / selectedCatalogItem!!.calories.toDouble()
+    } else if (isFruitContext) {
+        qtyVal * selectedFruitSize.multiplier
     } else {
         qtyVal
     }
@@ -530,7 +569,7 @@ fun AddFoodDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 520.dp)
+                    .heightIn(max = 530.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -539,15 +578,29 @@ fun AddFoodDialog(
                     items(MealCategory.entries) { cat ->
                         FilterChip(
                             selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
+                            onClick = {
+                                selectedCategory = cat
+                                if (cat == MealCategory.BREAKFAST && selectedCatalogItem == null && searchQuery.isBlank()) {
+                                    selectedType = FoodType.SOUTH_INDIAN
+                                    dropdownExpanded = true
+                                }
+                            },
                             label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
 
-                Text("2. FOOD TYPE", style = MaterialTheme.typography.labelSmall, color = AccentSteel)
+                Text(
+                    text = if (selectedCategory == MealCategory.BREAKFAST) {
+                        "2. BREAKFAST & FOOD TYPE (Tiffins, Oats, Fruits...)"
+                    } else {
+                        "2. FOOD TYPE"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AccentSteel
+                )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(FoodType.entries) { type ->
+                    items(orderedTypes) { type ->
                         val countTag = when (type) {
                             FoodType.FRUITS -> " (${FoodCatalog.fruits.size})"
                             FoodType.CARBS -> " (${FoodCatalog.carbs.size})"
@@ -589,6 +642,9 @@ fun AddFoodDialog(
                         placeholder = {
                             Text(
                                 when (selectedType) {
+                                    FoodType.SOUTH_INDIAN -> "Type dosa, idli, vada, pongal, upma..."
+                                    FoodType.NORTH_INDIAN -> "Type paratha, poha, chilla, poori..."
+                                    FoodType.OATS -> "Type oats, overnight oats, muesli..."
                                     FoodType.FRUITS -> "Type fruit (e.g. Apple, Mango, Guava)..."
                                     FoodType.CARBS -> "Type carb (e.g. Rice, Roti, Oats, Idli)..."
                                     FoodType.CURRY -> "Type curry (e.g. Chicken, Dal, Paneer)..."
@@ -651,11 +707,7 @@ fun AddFoodDialog(
                                                 .fillMaxWidth()
                                                 .background(if (isSelected) AccentPrimary.copy(alpha = 0.16f) else SurfaceElevated)
                                                 .clickable {
-                                                    selectedCatalogItem = item
-                                                    foodNameDraft = item.name
-                                                    unitDraft = item.unitLabel
-                                                    kcalPerUnitDraft = item.calories.toString()
-                                                    syncTotalFromUnitAndQty(item.calories.toString(), qtyDraft)
+                                                    applyCatalogItem(item, selectedFruitSize)
                                                     searchQuery = item.name
                                                     dropdownExpanded = false
                                                 }
@@ -725,8 +777,62 @@ fun AddFoodDialog(
                     )
                 }
 
+                // Fruit Size selector (Small / Medium / Large)
+                if (isFruitContext) {
+                    Text("FRUIT SIZE", style = MaterialTheme.typography.labelSmall, color = AccentPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FruitSize.entries.forEach { size ->
+                            FilterChip(
+                                selected = selectedFruitSize == size,
+                                onClick = {
+                                    val prevMult = selectedFruitSize.multiplier
+                                    selectedFruitSize = size
+                                    val currentItem = selectedCatalogItem
+                                    if (currentItem != null) {
+                                        applyCatalogItem(currentItem, size)
+                                    } else if (unitKcalVal > 0 && prevMult > 0) {
+                                        val base = unitKcalVal / prevMult
+                                        val nextUnitKcal = (base * size.multiplier).roundToInt()
+                                        kcalPerUnitDraft = nextUnitKcal.toString()
+                                        unitDraft = "${size.label} fruit"
+                                        syncTotalFromUnitAndQty(nextUnitKcal.toString(), qtyDraft)
+                                    } else {
+                                        unitDraft = "${size.label} fruit"
+                                    }
+                                },
+                                label = {
+                                    val tag = when (size) {
+                                        FruitSize.SMALL -> "Small"
+                                        FruitSize.MEDIUM -> "Medium"
+                                        FruitSize.LARGE -> "Large"
+                                    }
+                                    Text(tag, style = MaterialTheme.typography.labelSmall)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
                 // Selected / Quantity / Calorie Editor
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            val next = (qtyVal - 0.5).coerceAtLeast(0.5)
+                            val nextStr = formatNum(next)
+                            qtyDraft = nextStr
+                            syncTotalFromUnitAndQty(kcalPerUnitDraft, nextStr)
+                        },
+                        modifier = Modifier.size(36.dp).background(SurfaceElevated, RoundedCornerShape(8.dp))
+                    ) {
+                        Icon(Icons.Outlined.Remove, contentDescription = "Decrease qty", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    }
                     OutlinedTextField(
                         value = qtyDraft,
                         onValueChange = {
@@ -736,19 +842,30 @@ fun AddFoodDialog(
                         label = { Text("Qty") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        modifier = Modifier.weight(0.8f)
+                        modifier = Modifier.weight(0.75f)
                     )
+                    IconButton(
+                        onClick = {
+                            val next = qtyVal + 0.5
+                            val nextStr = formatNum(next)
+                            qtyDraft = nextStr
+                            syncTotalFromUnitAndQty(kcalPerUnitDraft, nextStr)
+                        },
+                        modifier = Modifier.size(36.dp).background(SurfaceElevated, RoundedCornerShape(8.dp))
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Increase qty", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    }
                     OutlinedTextField(
                         value = unitDraft,
                         onValueChange = { unitDraft = it },
                         label = { Text("Serving / Unit") },
                         singleLine = true,
-                        modifier = Modifier.weight(1.4f)
+                        modifier = Modifier.weight(1.35f)
                     )
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("0.5", "1", "1.5", "2", "3")) { q ->
+                    items(listOf("0.5", "1", "2", "3", "4")) { q ->
                         AssistChip(
                             onClick = {
                                 qtyDraft = q
@@ -827,7 +944,9 @@ fun AddFoodDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
             ) {
-                Text("Add to ${selectedCategory.label}", fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Save to ${selectedCategory.label}", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {

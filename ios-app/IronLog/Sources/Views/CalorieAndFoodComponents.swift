@@ -188,6 +188,7 @@ struct FoodLogSectionCard: View {
     let foodForDate: [FoodEntry]
     var onAddFoodForCategory: (MealCategory) -> Void
     var onDeleteFood: (FoodEntry) -> Void
+    var onSaveFoodLog: (() -> Void)? = nil
 
     private var totalIntake: Int { foodForDate.reduce(0) { $0 + $1.totalCalories } }
     private var totalProtein: Double { foodForDate.reduce(0.0) { $0 + $1.proteinG } }
@@ -276,6 +277,18 @@ struct FoodLogSectionCard: View {
                 .background(IronLogTheme.surfaceElevated)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
+
+            if let onSaveFoodLog {
+                Button(action: onSaveFoodLog) {
+                    Label("Save Food Log (\(totalIntake) kcal)", systemImage: "checkmark")
+                        .font(.subheadline.bold())
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(IronLogTheme.accentPrimary)
+                        .foregroundStyle(Color(hex: 0x14110F))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            }
         }
         .ironCard()
     }
@@ -287,7 +300,8 @@ struct FoodLogSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedCategory: MealCategory
-    @State private var selectedType: FoodType? = nil
+    @State private var selectedType: FoodType?
+    @State private var selectedFruitSize: FruitSize = .medium
     @State private var searchQuery = ""
     @State private var selectedItem: FoodCatalogItem?
     @State private var customName = ""
@@ -306,10 +320,35 @@ struct FoodLogSheet: View {
         self.initialCategory = initialCategory
         self.onSave = onSave
         _selectedCategory = State(initialValue: initialCategory)
+        _selectedType = State(initialValue: initialCategory == .breakfast ? .southIndian : .fruits)
     }
 
     private var filteredItems: [FoodCatalogItem] {
-        Array(FoodCatalog.search(query: searchQuery, type: selectedType).prefix(40))
+        let queryType = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? selectedType : nil
+        return Array(FoodCatalog.search(query: searchQuery, type: queryType).prefix(40))
+    }
+
+    private var isFruitContext: Bool {
+        selectedType == .fruits || selectedItem?.type == .fruits
+    }
+
+    private func applyItem(_ item: FoodCatalogItem, size: FruitSize) {
+        selectedItem = item
+        customName = item.name
+        if item.type == .fruits {
+            let scaled = Int((Double(item.calories) * size.multiplier).rounded())
+            customUnit = "\(size.label) (\(item.unitLabel))"
+            customCalories = "\(scaled)"
+            customProtein = IronLogFormat.num(item.proteinG * size.multiplier)
+            customCarbs = IronLogFormat.num(item.carbsG * size.multiplier)
+            customFat = IronLogFormat.num(item.fatG * size.multiplier)
+        } else {
+            customUnit = item.unitLabel
+            customCalories = "\(item.calories)"
+            customProtein = IronLogFormat.num(item.proteinG)
+            customCarbs = IronLogFormat.num(item.carbsG)
+            customFat = IronLogFormat.num(item.fatG)
+        }
     }
 
     var body: some View {
@@ -322,13 +361,18 @@ struct FoodLogSheet: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .onChange(of: selectedCategory) { _, newCat in
+                        if newCat == .breakfast && selectedType == .fruits {
+                            selectedType = .southIndian
+                        }
+                    }
                 }
 
                 Section("Food Type Filter") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             filterChip(title: "All", isSelected: selectedType == nil) { selectedType = nil }
-                            ForEach(FoodType.allCases) { ft in
+                            ForEach(FoodType.orderedFor(category: selectedCategory)) { ft in
                                 filterChip(title: ft.label, isSelected: selectedType == ft) {
                                     selectedType = ft
                                     if ft == .custom { selectedItem = nil }
@@ -338,18 +382,28 @@ struct FoodLogSheet: View {
                     }
                 }
 
+                if isFruitContext {
+                    Section("Fruit Size") {
+                        Picker("Size", selection: $selectedFruitSize) {
+                            ForEach(FruitSize.allCases) { sz in
+                                Text("\(sz.label) (\(Int(sz.multiplier * 100))%)").tag(sz)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: selectedFruitSize) { _, newSize in
+                            if let item = selectedItem, item.type == .fruits {
+                                applyItem(item, size: newSize)
+                            }
+                        }
+                    }
+                }
+
                 if selectedType != .custom {
                     Section("Search Food Catalog (\(FoodCatalog.allItems.count) items)") {
-                        TextField("Search rice, chicken, dal, banana...", text: $searchQuery)
+                        TextField("Search idli, dosa, poha, oats, chicken...", text: $searchQuery)
                         ForEach(filteredItems) { item in
                             Button {
-                                selectedItem = item
-                                customName = item.name
-                                customUnit = item.unitLabel
-                                customCalories = "\(item.calories)"
-                                customProtein = IronLogFormat.num(item.proteinG)
-                                customCarbs = IronLogFormat.num(item.carbsG)
-                                customFat = IronLogFormat.num(item.fatG)
+                                applyItem(item, size: selectedFruitSize)
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {

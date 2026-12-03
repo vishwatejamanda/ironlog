@@ -239,4 +239,103 @@ enum CalorieCalculator {
             calorieDeficit: totalEnergyOut - totalFoodIntake
         )
     }
+
+    struct DayTimelineLine: Identifiable, Sendable {
+        let id = UUID()
+        let phase: String
+        let text: String
+    }
+
+    static func buildDayStory(
+        summary: DailyCalorieSummary,
+        sessionsForDate: [WorkoutSession],
+        cardioForDate: [CardioEntry],
+        foodForDate: [FoodEntry],
+        dailySteps: Int
+    ) -> [DayTimelineLine] {
+        let hasAnything = !sessionsForDate.isEmpty || !cardioForDate.isEmpty || !foodForDate.isEmpty || dailySteps > 0
+        guard hasAnything else {
+            return [DayTimelineLine(phase: "Summary", text: "Nothing was logged on this date.")]
+        }
+
+        var lines: [DayTimelineLine] = []
+        let timeFmt = DateFormatter()
+        timeFmt.dateFormat = "hh:mm a"
+
+        func hourOf(_ tsMs: Int64) -> Int {
+            let d = Date(timeIntervalSince1970: TimeInterval(tsMs) / 1000.0)
+            return Calendar.current.component(.hour, from: d)
+        }
+
+        func timeLabel(_ tsMs: Int64) -> String {
+            let d = Date(timeIntervalSince1970: TimeInterval(tsMs) / 1000.0)
+            return timeFmt.string(from: d)
+        }
+
+        func describeFoods(_ category: String) -> String? {
+            let items = foodForDate.filter { $0.mealCategory.caseInsensitiveCompare(category) == .orderedSame }
+            guard !items.isEmpty else { return nil }
+            let total = items.reduce(0) { $0 + $1.totalCalories }
+            let names = items.map { f in
+                let qPrefix = f.quantity != 1.0 ? "\(IronLogFormat.num(f.quantity))× " : ""
+                return "\(qPrefix)\(f.foodName)"
+            }.joined(separator: ", ")
+            return "\(names) (\(total) kcal)"
+        }
+
+        struct ActivityEvent {
+            let createdAt: Int64
+            let hour: Int
+            let description: String
+        }
+
+        var activities: [ActivityEvent] = []
+        for c in cardioForDate {
+            let kcal = calculateCardioCalories(entry: c, bodyWeightKg: summary.bodyWeightKg)
+            let distPart = c.distanceKm > 0 ? " covering \(IronLogFormat.num(c.distanceKm)) km" : ""
+            let t = timeLabel(c.createdAt)
+            let atTime = t.isEmpty ? "" : " at \(t)"
+            activities.append(ActivityEvent(
+                createdAt: c.createdAt,
+                hour: hourOf(c.createdAt),
+                description: "Did \(c.activityType) for \(c.durationMinutes) min\(distPart)\(atTime) and burned \(kcal) kcal."
+            ))
+        }
+        for s in sessionsForDate {
+            let sessKcal = s.exercises.reduce(0) {
+                $0 + calculateExerciseCalories(exerciseName: $1.exerciseName, sets: $1.sets, bodyWeightKg: summary.bodyWeightKg)
+            }
+            let exNames = s.exercises.sorted { $0.orderIndex < $1.orderIndex }.prefix(4).map(\.exerciseName).joined(separator: ", ")
+            let exText = exNames.isEmpty ? "" : " (\(exNames))"
+            let t = timeLabel(s.createdAt)
+            let atTime = t.isEmpty ? "" : " at \(t)"
+            activities.append(ActivityEvent(
+                createdAt: s.createdAt,
+                hour: hourOf(s.createdAt),
+                description: "Finished \(s.workoutLabel)\(exText)\(atTime) and burned \(sessKcal) kcal."
+            ))
+        }
+        let sorted = activities.sorted { $0.createdAt < $1.createdAt }
+
+        if let b = describeFoods("Breakfast") { lines.append(DayTimelineLine(phase: "Morning", text: "For breakfast, had \(b).")) }
+        for a in sorted where a.hour < 12 { lines.append(DayTimelineLine(phase: "Morning", text: a.description)) }
+
+        if let l = describeFoods("Lunch") { lines.append(DayTimelineLine(phase: "Afternoon", text: "For lunch, ate \(l).")) }
+        for a in sorted where (12...16).contains(a.hour) { lines.append(DayTimelineLine(phase: "Afternoon", text: a.description)) }
+
+        if let sn = describeFoods("Snack") { lines.append(DayTimelineLine(phase: "Evening", text: "Had snacks: \(sn).")) }
+        for a in sorted where a.hour >= 17 { lines.append(DayTimelineLine(phase: "Evening", text: a.description)) }
+
+        if let dn = describeFoods("Dinner") { lines.append(DayTimelineLine(phase: "Night", text: "For dinner, had \(dn).")) }
+        if let ex = describeFoods("Extra") { lines.append(DayTimelineLine(phase: "Extra", text: "Also had extras: \(ex).")) }
+
+        let balanceWord = summary.calorieDeficit >= 0 ? "calorie deficit" : "calorie surplus"
+        let stepsPart = dailySteps > 0 ? "walked \(dailySteps) steps, " : ""
+        lines.append(DayTimelineLine(
+            phase: "End of Day",
+            text: "You \(stepsPart)burned \(summary.totalActivityBurn) activity kcal, ate \(summary.totalFoodIntake) kcal, and finished with a \(abs(summary.calorieDeficit)) kcal \(balanceWord)."
+        ))
+
+        return lines
+    }
 }

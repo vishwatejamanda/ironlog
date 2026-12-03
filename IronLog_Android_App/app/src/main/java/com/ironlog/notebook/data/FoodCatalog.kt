@@ -8,7 +8,16 @@ enum class MealCategory(val label: String) {
     EXTRA("Extra")
 }
 
+enum class FruitSize(val label: String, val multiplier: Double) {
+    SMALL("Small", 0.75),
+    MEDIUM("Medium", 1.0),
+    LARGE("Large", 1.35)
+}
+
 enum class FoodType(val label: String) {
+    SOUTH_INDIAN("South Indian"),
+    NORTH_INDIAN("North Indian"),
+    OATS("Oats & Cereal"),
     FRUITS("Fruits"),
     CARBS("Carbs"),
     CURRY("Curry"),
@@ -16,7 +25,23 @@ enum class FoodType(val label: String) {
     VEGETABLES("Vegetables"),
     DRINKS("Drinks"),
     SNACKS("Snacks & Extra"),
-    CUSTOM("Custom")
+    CUSTOM("Custom");
+
+    companion object {
+        fun orderedFor(category: MealCategory): List<FoodType> {
+            return if (category == MealCategory.BREAKFAST) {
+                listOf(
+                    SOUTH_INDIAN, NORTH_INDIAN, OATS, FRUITS,
+                    CARBS, PROTEIN, DRINKS, CURRY, VEGETABLES, SNACKS, CUSTOM
+                )
+            } else {
+                listOf(
+                    FRUITS, CARBS, CURRY, PROTEIN, VEGETABLES,
+                    SOUTH_INDIAN, NORTH_INDIAN, OATS, DRINKS, SNACKS, CUSTOM
+                )
+            }
+        }
+    }
 }
 
 data class FoodCatalogItem(
@@ -441,11 +466,102 @@ object FoodCatalog {
         item("Homemade Trail Mix", FoodType.SNACKS, "30g", 155, 4.5, 11.0, 11.0)
     )
 
+    val southIndian: List<FoodCatalogItem> = listOf(
+        item("Plain Dosa", FoodType.SOUTH_INDIAN, "1 dosa (90g)", 168, 4.2, 29.0, 3.8),
+        item("Masala Dosa", FoodType.SOUTH_INDIAN, "1 dosa (180g)", 340, 7.0, 52.0, 11.5),
+        item("Ghee Roast Dosa", FoodType.SOUTH_INDIAN, "1 dosa (110g)", 255, 4.5, 31.0, 12.5),
+        item("Onion Dosa", FoodType.SOUTH_INDIAN, "1 dosa (115g)", 205, 4.8, 34.0, 5.2),
+        item("Set Dosa", FoodType.SOUTH_INDIAN, "1 set (2 soft dosas)", 240, 6.2, 42.0, 4.8),
+        item("Rava Dosa", FoodType.SOUTH_INDIAN, "1 dosa (110g)", 245, 5.0, 36.0, 8.5),
+        item("Pesarattu (Green Moong Dosa)", FoodType.SOUTH_INDIAN, "1 dosa (100g)", 155, 7.5, 24.0, 3.0),
+        item("Neer Dosa", FoodType.SOUTH_INDIAN, "1 dosa (65g)", 95, 2.0, 19.0, 1.2),
+        item("Egg Dosa", FoodType.SOUTH_INDIAN, "1 dosa (145g)", 265, 11.0, 30.0, 10.5),
+        item("Mysore Masala Dosa", FoodType.SOUTH_INDIAN, "1 dosa (190g)", 375, 7.5, 54.0, 14.0),
+        item("Steamed Idli", FoodType.SOUTH_INDIAN, "1 idli (50g)", 65, 2.0, 13.5, 0.3),
+        item("Rava Idli", FoodType.SOUTH_INDIAN, "1 idli (60g)", 95, 2.4, 16.0, 2.2),
+        item("Thatte Idli", FoodType.SOUTH_INDIAN, "1 large idli (110g)", 140, 4.2, 29.0, 0.8),
+        item("Mini Ghee Sambar Idli", FoodType.SOUTH_INDIAN, "1 plate (6 mini idlis)", 220, 6.0, 36.0, 5.5),
+        item("Podi Idli", FoodType.SOUTH_INDIAN, "2 idlis (120g)", 195, 4.8, 29.0, 6.5),
+        item("Medu Vada", FoodType.SOUTH_INDIAN, "1 vada (55g)", 145, 4.2, 16.0, 7.2),
+        item("Sambar Vada", FoodType.SOUTH_INDIAN, "1 plate (2 vadas + sambar)", 330, 10.0, 38.0, 15.0),
+        item("Masala Vada (Paruppu Vadai)", FoodType.SOUTH_INDIAN, "1 vada (45g)", 125, 4.5, 14.0, 5.8),
+        item("Onion Uttapam", FoodType.SOUTH_INDIAN, "1 uttapam (130g)", 215, 5.5, 36.0, 5.0),
+        item("Tomato Onion Uttapam", FoodType.SOUTH_INDIAN, "1 uttapam (140g)", 225, 5.8, 37.5, 5.2),
+        item("Rava Upma", FoodType.SOUTH_INDIAN, "1 bowl (180g)", 240, 5.5, 40.0, 6.5),
+        item("Semiya Upma (Vermicelli)", FoodType.SOUTH_INDIAN, "1 bowl (170g)", 225, 5.0, 39.0, 5.2),
+        item("Ven Pongal (Khara Pongal)", FoodType.SOUTH_INDIAN, "1 bowl (200g)", 320, 8.0, 46.0, 11.0),
+        item("Khara Bath", FoodType.SOUTH_INDIAN, "1 bowl (180g)", 270, 5.5, 41.0, 9.0),
+        item("Kesari Bath", FoodType.SOUTH_INDIAN, "1 small bowl (120g)", 290, 3.0, 46.0, 10.5),
+        item("Appam", FoodType.SOUTH_INDIAN, "1 appam (65g)", 120, 2.2, 24.0, 1.5),
+        item("Idiyappam (String Hoppers)", FoodType.SOUTH_INDIAN, "2 pieces (110g)", 165, 3.0, 36.0, 0.8),
+        item("Puttu (Rice)", FoodType.SOUTH_INDIAN, "1 cup (150g)", 230, 4.0, 46.0, 3.2),
+        item("Kadala Curry (Black Chickpea)", FoodType.SOUTH_INDIAN, "1 bowl (180g)", 225, 10.5, 29.0, 7.5),
+        item("Kuzhi Paniyaram", FoodType.SOUTH_INDIAN, "4 pieces (100g)", 175, 4.5, 28.0, 4.8),
+        item("Adai Dosa (Multi-Lentil)", FoodType.SOUTH_INDIAN, "1 adai (120g)", 215, 9.5, 31.0, 5.5),
+        item("Sambar (Tiffin Bowl)", FoodType.SOUTH_INDIAN, "1 small bowl (150ml)", 100, 4.0, 15.0, 2.5),
+        item("Coconut Chutney", FoodType.SOUTH_INDIAN, "2 tbsp (40g)", 95, 1.5, 4.0, 8.5),
+        item("Tomato Onion Chutney", FoodType.SOUTH_INDIAN, "2 tbsp (40g)", 55, 1.0, 5.5, 3.2),
+        item("Filter Coffee (With Milk & Sugar)", FoodType.SOUTH_INDIAN, "1 cup (150ml)", 90, 2.8, 10.5, 3.8)
+    )
+
+    val northIndian: List<FoodCatalogItem> = listOf(
+        item("Aloo Paratha", FoodType.NORTH_INDIAN, "1 paratha (110g)", 280, 6.0, 42.0, 9.5),
+        item("Gobhi Paratha", FoodType.NORTH_INDIAN, "1 paratha (110g)", 265, 6.2, 39.0, 9.0),
+        item("Paneer Paratha", FoodType.NORTH_INDIAN, "1 paratha (120g)", 330, 11.5, 38.0, 14.5),
+        item("Mooli Paratha", FoodType.NORTH_INDIAN, "1 paratha (105g)", 240, 5.5, 36.0, 8.0),
+        item("Plain Paratha (Tawa)", FoodType.NORTH_INDIAN, "1 paratha (60g)", 205, 4.5, 28.0, 8.2),
+        item("Methi Paratha", FoodType.NORTH_INDIAN, "1 paratha (65g)", 190, 4.8, 27.0, 6.8),
+        item("Lachha Paratha", FoodType.NORTH_INDIAN, "1 paratha (80g)", 275, 5.5, 36.0, 12.0),
+        item("Kanda Poha (Onion Poha)", FoodType.NORTH_INDIAN, "1 bowl (180g)", 250, 4.8, 45.0, 5.5),
+        item("Indori Poha (With Sev)", FoodType.NORTH_INDIAN, "1 bowl (200g)", 295, 5.8, 48.0, 8.5),
+        item("Besan Chilla", FoodType.NORTH_INDIAN, "1 chilla (75g)", 145, 7.2, 18.0, 4.8),
+        item("Moong Dal Chilla", FoodType.NORTH_INDIAN, "1 chilla (80g)", 135, 8.0, 17.5, 3.5),
+        item("Paneer Stuffed Moong Chilla", FoodType.NORTH_INDIAN, "1 chilla (120g)", 225, 13.5, 19.0, 10.5),
+        item("Suji / Rava Chilla", FoodType.NORTH_INDIAN, "1 chilla (80g)", 160, 4.2, 25.0, 4.5),
+        item("Poori Bhaji (2 Pooris + Aloo)", FoodType.NORTH_INDIAN, "1 plate", 375, 7.0, 50.0, 16.0),
+        item("Chole Bhature", FoodType.NORTH_INDIAN, "1 plate (2 bhature + chole)", 620, 16.0, 78.0, 26.0),
+        item("Amritsari Kulcha with Chole", FoodType.NORTH_INDIAN, "1 plate", 520, 14.0, 72.0, 19.0),
+        item("Aloo Kachori (1 pc)", FoodType.NORTH_INDIAN, "1 piece (75g)", 245, 4.5, 28.0, 12.5),
+        item("Bread Pakora", FoodType.NORTH_INDIAN, "1 piece (100g)", 285, 6.5, 32.0, 14.5),
+        item("Sabudana Khichdi", FoodType.NORTH_INDIAN, "1 bowl (180g)", 345, 4.5, 58.0, 10.5),
+        item("Sabudana Vada", FoodType.NORTH_INDIAN, "2 pieces (110g)", 290, 4.0, 42.0, 11.5),
+        item("Namkeen Vegetable Daliya", FoodType.NORTH_INDIAN, "1 bowl (220g)", 210, 6.5, 38.0, 3.5),
+        item("Sweet Milk Daliya", FoodType.NORTH_INDIAN, "1 bowl (240g)", 255, 8.5, 42.0, 5.5),
+        item("Paneer Bhurji + 2 Brown Bread", FoodType.NORTH_INDIAN, "1 serving", 410, 21.0, 31.0, 22.0),
+        item("Masala Omelette + 2 Toast", FoodType.NORTH_INDIAN, "1 serving", 325, 16.5, 26.0, 16.5),
+        item("Dhokla (Khaman)", FoodType.NORTH_INDIAN, "3 pieces (100g)", 160, 5.8, 26.0, 3.5),
+        item("Methi Thepla", FoodType.NORTH_INDIAN, "2 pieces (80g)", 250, 6.8, 36.0, 8.4),
+        item("Sweet Lassi", FoodType.NORTH_INDIAN, "1 glass (250ml)", 215, 6.0, 32.0, 6.5),
+        item("Masala Chai (Milk & Sugar)", FoodType.NORTH_INDIAN, "1 cup (150ml)", 90, 2.5, 11.5, 3.5)
+    )
+
+    val oatsAndCereals: List<FoodCatalogItem> = listOf(
+        item("Rolled Oats (Cooked in Water)", FoodType.OATS, "1 bowl (40g dry)", 152, 5.3, 27.0, 2.7),
+        item("Rolled Oats (Cooked in Toned Milk)", FoodType.OATS, "1 bowl (40g + 200ml)", 268, 11.5, 36.5, 8.7),
+        item("Rolled Oats (Cooked in Skim Milk)", FoodType.OATS, "1 bowl (40g + 200ml)", 222, 12.1, 37.0, 2.9),
+        item("Overnight Oats (Milk + Chia + Honey)", FoodType.OATS, "1 jar (260g)", 335, 13.0, 48.0, 9.5),
+        item("High-Protein Oats (With 1 Scoop Whey)", FoodType.OATS, "1 bowl", 285, 29.5, 30.0, 4.2),
+        item("Oats with Banana & Peanut Butter", FoodType.OATS, "1 bowl", 365, 11.0, 56.0, 11.0),
+        item("Masala Oats (Vegetable)", FoodType.OATS, "1 bowl (220g)", 195, 6.0, 32.0, 4.2),
+        item("Oats Upma", FoodType.OATS, "1 bowl (200g)", 210, 6.5, 33.0, 5.5),
+        item("Oats Chilla (Oats Besan)", FoodType.OATS, "1 chilla (80g)", 148, 6.2, 22.0, 3.8),
+        item("Steel-Cut Oats (Cooked)", FoodType.OATS, "1 bowl (240g)", 170, 6.0, 29.0, 3.0),
+        item("Instant Oats (Plain)", FoodType.OATS, "1 packet (35g dry)", 135, 4.5, 24.0, 2.3),
+        item("Muesli (Fruit & Nut + Milk)", FoodType.OATS, "1 bowl (45g + 150ml)", 250, 9.2, 40.0, 5.5),
+        item("Muesli (Dry)", FoodType.OATS, "1/2 cup (45g)", 165, 4.5, 31.0, 2.6),
+        item("Granola (Dry)", FoodType.OATS, "1/2 cup (55g)", 245, 5.5, 34.0, 10.0),
+        item("Cornflakes (With Milk)", FoodType.OATS, "1 bowl (30g + 150ml)", 168, 7.2, 33.0, 0.5),
+        item("Wheat Flakes / Bran Flakes", FoodType.OATS, "1 bowl (40g + 150ml)", 195, 8.5, 37.0, 1.5)
+    )
+
     val allItems: List<FoodCatalogItem> by lazy {
-        fruits + carbs + curries + proteins + vegetables + drinks + snacks
+        southIndian + northIndian + oatsAndCereals + fruits + carbs + curries + proteins + vegetables + drinks + snacks
     }
 
     fun itemsForType(type: FoodType?): List<FoodCatalogItem> = when (type) {
+        FoodType.SOUTH_INDIAN -> southIndian
+        FoodType.NORTH_INDIAN -> northIndian
+        FoodType.OATS -> oatsAndCereals
         FoodType.FRUITS -> fruits
         FoodType.CARBS -> carbs
         FoodType.CURRY -> curries
